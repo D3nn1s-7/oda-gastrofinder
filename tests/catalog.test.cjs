@@ -105,7 +105,11 @@ test("catalog credits are outside the fixed image area and retain complete right
   assert.ok(!imageArea.includes("gf-catalog-photo-credit"), "credit must not overflow from the fixed image area");
   assert.ok(html.includes(credit), "complete rights-party text is retained");
   assert.ok(html.includes(image.licenseUrl) && html.includes(image.sourceUrl), "licence and source remain linked");
-  assert.ok(html.indexOf("gf-catalog-photo-credit") < html.indexOf("gf-catalog-body"), "credit precedes the card text");
+  // Bildnachweis steht im Kartentext nach Titel und Kategorien, vor den Schaltflächen:
+  // so fluchten Titel und Schaltflächen in einer Katalogreihe.
+  assert.ok(html.indexOf("gf-catalog-card-title") < html.indexOf("gf-catalog-photo-credit"), "credit follows the title");
+  assert.ok(html.indexOf("gf-badges") < html.indexOf("gf-catalog-photo-credit"), "credit follows the categories");
+  assert.ok(html.indexOf("gf-catalog-photo-credit") < html.indexOf("gf-catalog-actions"), "credit precedes the buttons");
   assert.ok(!scope.renderGastroCatalogCard({ ...poi, images: [] }).includes("gf-catalog-photo-credit"), "no empty credit area without an image");
 });
 

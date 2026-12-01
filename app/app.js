@@ -618,9 +618,10 @@ function buildOverviewQuery(region, cursor = "") {
 
 function buildDetailQuery(id) {
   const iri = sparqlIri(id);
+  const targetTypes = gastroTypeCatalog().map((entry) => sparqlIri(entry.uri)).join(" ");
   const idPage = `SELECT DISTINCT ?id WHERE {
     VALUES ?id { ${iri} }
-    VALUES ?targetType { schema:Restaurant schema:CafeOrCoffeeShop }
+    VALUES ?targetType { ${targetTypes} }
     ?id a ?targetType .
   }`;
   return buildGastroQuery({ lat: 0, lng: 0, radiusKm: 25 }, idPage, true);
@@ -759,19 +760,41 @@ function chooseLocalizedValue(entries, fallback = "") {
   return chosen.length ? String(chosen[0].value) : fallback;
 }
 
+function cleanGastroCuisines(rows) {
+  const entries = (Array.isArray(rows) ? rows : [])
+    .map((row) => ({
+      value: String(rowValue(row) || "").trim(),
+      lang: String((row && row.object && row.object["xml:lang"]) || "").trim().toLowerCase(),
+    }))
+    .filter((entry) => Boolean(entry.value));
+  const isDe = (lang) => lang === "de" || lang.startsWith("de-");
+  const hasDe = entries.some((entry) => isDe(entry.lang));
+  const hasNeutral = entries.some((entry) => !entry.lang);
+  const filtered = hasDe
+    ? entries.filter((entry) => !entry.lang || isDe(entry.lang))
+    : (hasNeutral ? entries.filter((entry) => !entry.lang) : entries);
+  const byKey = new Map();
+  for (const entry of filtered) {
+    const key = entry.value.toLowerCase();
+    const prev = byKey.get(key);
+    const hasUpper = /^[A-ZÄÖÜ]/.test(entry.value);
+    const prevUpper = prev ? /^[A-ZÄÖÜ]/.test(prev) : false;
+    if (!prev || (hasUpper && !prevUpper)) byKey.set(key, entry.value);
+  }
+  return [...byKey.values()].sort(compareSourceIds);
+}
+
 function normalizeGastroLicense(licenseUrl, evidence) {
-  const supported = new Map([
-    ["https://creativecommons.org/publicdomain/zero/1.0/", "CC0 1.0"],
-    ["https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"],
-    ["https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0"],
-    ["https://creativecommons.org/licenses/by-nc-nd/4.0/", "CC BY-NC-ND 4.0"],
-    ["https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode.de", "CC BY-NC-ND 4.0"],
-  ]);
   const url = String(licenseUrl || "").trim();
-  if (!supported.has(url)) return null;
-  const requiresEvidence = url !== "https://creativecommons.org/publicdomain/zero/1.0/";
-  if (requiresEvidence && !evidence) return null;
-  return { url, attribution: requiresEvidence ? String(evidence) : "", label: supported.get(url) };
+  const attribution = String(evidence || "").trim();
+  if (url) {
+    const safeUrl = safeHttpUrl(url);
+    if (!safeUrl) return null;
+    const label = gastroLicenseLabel(safeUrl) || "Datenlizenz";
+    return { url: safeUrl, attribution, label };
+  }
+  if (!attribution) return null;
+  return { url: "", attribution, label: "" };
 }
 
 function collectNodeValues(group, node, predicates) {
@@ -912,21 +935,22 @@ function normalizeDztRows(bindings, region, stage) {
       continue;
     }
     const licenseNode = directNodes(group, "https://schema.org/sdLicense")[0];
-    const licenseValues = licenseNode
+    const nestedLicenseValues = licenseNode
       ? valuesFor(group, licenseNode, "https://schema.org/license")
-      : directValues(group, "https://schema.org/license");
+      : [];
+    const rawLicenseUrl = [
+      ...nestedLicenseValues,
+      ...directValues(group, "https://schema.org/sdLicense"),
+      ...directValues(group, "https://schema.org/license"),
+    ].find((candidate) => Boolean(safeHttpUrl(candidate))) || "";
     const evidence = [...new Set([
       ...gastroAttributionValues(group, group.id),
       ...(licenseNode ? gastroAttributionValues(group, licenseNode) : []),
     ])].join(" · ");
-    const dataLicense = normalizeGastroLicense(licenseValues[0], evidence);
-    if (!dataLicense) {
-      exclude("rights");
-      continue;
-    }
-    const cuisines = [];
-    for (const value of directValues(group, "https://schema.org/servesCuisine")) pushUnique(cuisines, value);
-    cuisines.sort(compareSourceIds);
+    const dataLicense = normalizeGastroLicense(rawLicenseUrl, evidence);
+    const cuisines = cleanGastroCuisines(
+      group.rows.filter((row) => row.subject.value === id && row.predicate.value === "https://schema.org/servesCuisine"),
+    );
     const websites = [];
     for (const value of directValues(group, "https://schema.org/url")) pushUnique(websites, safeHttpUrl(value));
     websites.sort(compareSourceIds);
@@ -1080,17 +1104,31 @@ function commitGastroPage(state, page) {
   }
 }
 
+function normalizeGastroSearchText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function stateMatchesText(poi, text) {
-  if (!text) return true;
-  const needle = normalizeGastroPlaceName(text);
-  const values = [
+  const query = normalizeGastroSearchText(text);
+  if (!query) return true;
+  const tokens = query.split(" ").filter(Boolean);
+  const fields = [
     poi.name,
+    poi.city,
     poi.address && poi.address.street,
     poi.address && poi.address.postalCode,
     poi.address && poi.address.locality,
     ...(Array.isArray(poi.cuisines) ? poi.cuisines : [poi.cuisines]),
-  ];
-  return values.some((value) => normalizeGastroPlaceName(value).includes(needle));
+    ...gastroTypeLabels(poi),
+  ]
+    .map(normalizeGastroSearchText)
+    .filter(Boolean);
+  return tokens.every((token) => fields.some((field) => field.includes(token)));
 }
 
 function stateMatchesCuisine(poi, cuisine) {
@@ -1413,6 +1451,8 @@ function gastroDomToken(value) {
 function gastroIcon(name) {
   const icons = {
     fork: '<path d="M7 3v6c0 3 6 3 6 0V3M10 3v18M17 3v18M17 3c-4 3-4 9 0 9"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    cuisine: '<path d="M5 13h14a7 7 0 0 1-14 0ZM9 8c0 1.5 1 2 1 3M15 8c0 1.5 1 2 1 3M4 13h16"/>',
     cup: '<path d="M4 8h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM16 9h2a3 3 0 0 1 0 6h-2M7 3v2M12 2v3M3 22h15"/>',
     map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16"/>',
     home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Z"/><path d="M9 21v-6h6v6"/>',
@@ -1447,12 +1487,19 @@ function gastroImageIsUsable(image) {
 
 // Kurzbezeichnung einer Lizenz-URL für den Bildnachweis; nicht erkennbare Lizenzen heißen nur "Lizenz".
 function gastroLicenseLabel(licenseUrl) {
-  const known = normalizeGastroLicense(licenseUrl, "Angabe");
-  if (known) return known.label;
-  const cc = String(licenseUrl || "").match(/creativecommons\.org\/(?:licenses\/([a-z-]+)|publicdomain\/(zero|mark))\/(\d\.\d)/i);
-  if (!cc) return "";
-  if (cc[2]) return cc[2].toLowerCase() === "zero" ? `CC0 ${cc[3]}` : `Public Domain Mark ${cc[3]}`;
-  return `CC ${cc[1].toUpperCase()} ${cc[3]}`;
+  const raw = String(licenseUrl || "").trim();
+  const cc = raw.match(/creativecommons\.org\/(?:licenses\/([a-z-]+)|publicdomain\/(zero|mark))\/(\d\.\d)/i);
+  if (cc) {
+    if (cc[2]) return cc[2].toLowerCase() === "zero" ? `CC0 ${cc[3]}` : `Public Domain Mark ${cc[3]}`;
+    return `CC ${cc[1].toUpperCase()} ${cc[3]}`;
+  }
+  const dlDe = raw.match(/govdata\.de\/dl-de\/(by|zero)-(\d+)-(\d+)/i);
+  if (dlDe) {
+    return dlDe[1].toLowerCase() === "zero"
+      ? `Datenlizenz Deutschland Zero ${dlDe[2]}.${dlDe[3]}`
+      : `Datenlizenz Deutschland BY ${dlDe[2]}.${dlDe[3]}`;
+  }
+  return "";
 }
 
 function renderGastroImageAttribution(image, className = "") {
@@ -1465,10 +1512,17 @@ function renderGastroImageAttribution(image, className = "") {
 }
 
 function renderGastroDatasetLicense(dataLicense) {
-  const license = dataLicense && normalizeGastroLicense(dataLicense.url, dataLicense.attribution);
-  const url = license && safeHttpUrl(license.url);
-  if (!url) return "";
-  return `<div class="gf-dataset-license"><strong>Datensatzlizenz:</strong> <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(license.label)}</a>${license.attribution ? ` · ${escapeHtml(license.attribution)}` : ""}</div>`;
+  if (!dataLicense) return "";
+  const rawUrl = String(dataLicense.url || "").trim();
+  const attribution = String(dataLicense.attribution || "").trim();
+  if (rawUrl) {
+    const url = safeHttpUrl(rawUrl);
+    if (!url) return "";
+    const label = dataLicense.label || gastroLicenseLabel(url) || "Datenlizenz";
+    return `<div class="gf-dataset-license"><strong>Datensatzlizenz:</strong> <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${attribution ? ` · ${escapeHtml(attribution)}` : ""}</div>`;
+  }
+  if (!attribution) return "";
+  return `<div class="gf-dataset-license"><strong>Datenquelle:</strong> ${escapeHtml(attribution)}</div>`;
 }
 
 // Eigene Illustration (MIT, Ondics) für Betriebe ohne Foto; Café nur bei reiner Café-Gruppe.
@@ -1489,6 +1543,12 @@ function gastroNoPhoto(label = "Gastrofinder") {
   return `<div class="gf-no-photo" aria-hidden="true"><span class="gf-no-photo-ring"></span>${gastroIcon("fork")}<span>${escapeHtml(label)}</span></div>`;
 }
 
+function gastroPoiLocality(poi) {
+  const item = poi || {};
+  const address = item.address || {};
+  return item.city || address.locality || address.city || "";
+}
+
 function renderGastroCard(poi, uid = "gf-card", selected = false) {
   const item = poi || {};
   const firstImage = (item.images && item.images[0]) || null;
@@ -1499,7 +1559,7 @@ function renderGastroCard(poi, uid = "gf-card", selected = false) {
     : `<div class="gf-card-thumb-fallback">${gastroPlaceholderArt(gastroPlaceholderKind(item))}</div>`;
   const imageAttribution = imgUrl ? renderGastroImageAttribution(firstImage, "gf-card-image-attribution") : "";
   const address = item.address || {};
-  const locality = item.city || address.locality || address.city || "";
+  const locality = gastroPoiLocality(item);
   const street = item.street || address.street || "";
   const place = [locality, street].filter(Boolean).join(" · ") || (item.city || "Ort nicht angegeben");
   const distance = Number.isFinite(Number(item.distanceKm))
@@ -1617,6 +1677,116 @@ function renderGastroHours(hours) {
   }).join("")}</ul>`;
 }
 
+function decodeGastroEntities(value) {
+  const entities = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: " ",
+    auml: "ä",
+    Auml: "Ä",
+    ouml: "ö",
+    Ouml: "Ö",
+    uuml: "ü",
+    Uuml: "Ü",
+    szlig: "ß",
+    eacute: "é",
+    Eacute: "É",
+    egrave: "è",
+    agrave: "à",
+    ndash: "–",
+    mdash: "—",
+    euro: "€",
+    bdquo: "„",
+    ldquo: "“",
+    lsquo: "‘",
+    rsquo: "’",
+  };
+  return String(value || "").replace(/&(#x[0-9a-f]+|#\d+|[a-zA-Z]+);/g, (full, entity) => {
+    if (entity.startsWith("#x") || entity.startsWith("#X")) {
+      const code = Number.parseInt(entity.slice(2), 16);
+      return code >= 32 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
+    }
+    if (entity.startsWith("#")) {
+      const code = Number.parseInt(entity.slice(1), 10);
+      return code >= 32 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
+    }
+    return Object.prototype.hasOwnProperty.call(entities, entity)
+      ? entities[entity]
+      : full;
+  });
+}
+
+function formatGastroInlineSegment(text) {
+  return escapeHtml(decodeGastroEntities(text))
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^\s*\n](?:[^*\n]*[^\s*\n])?)\*(?!\*)/g, "$1<em>$2</em>");
+}
+
+function formatGastroInlineMarkdown(text) {
+  const input = String(text || "");
+  const linkRe = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let out = "";
+  let lastIndex = 0;
+  for (const match of input.matchAll(linkRe)) {
+    const start = match.index || 0;
+    out += formatGastroInlineSegment(input.slice(lastIndex, start));
+    const url = safeHttpUrl(decodeGastroEntities(match[2]));
+    const labelHtml = formatGastroInlineSegment(match[1]);
+    out += url
+      ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${labelHtml}</a>`
+      : labelHtml;
+    lastIndex = start + match[0].length;
+  }
+  return out + formatGastroInlineSegment(input.slice(lastIndex));
+}
+
+function renderGastroDescription(text) {
+  const normalized = String(text || "").replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return "";
+  const blocks = [];
+  let paragraph = [];
+  let listItems = [];
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    blocks.push(`<p class="gf-detail-desc-p">${paragraph.join("<br>")}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (!listItems.length) return;
+    blocks.push(`<ul class="gf-detail-desc-list">${listItems.map((item) => `<li>${item}</li>`).join("")}</ul>`);
+    listItems = [];
+  };
+  for (const rawLine of normalized.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+    const heading = line.match(/^#{1,4}\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push(`<h4 class="gf-detail-desc-heading">${formatGastroInlineMarkdown(heading[1])}</h4>`);
+      continue;
+    }
+    const bullet = line.match(/^[-*]\s+(.+)$/);
+    if (bullet) {
+      flushParagraph();
+      listItems.push(formatGastroInlineMarkdown(bullet[1]));
+      continue;
+    }
+    flushList();
+    paragraph.push(formatGastroInlineMarkdown(rawLine.trimEnd()));
+  }
+  flushParagraph();
+  flushList();
+  return `<div class="gf-detail-desc text-secondary fs-6" style="line-height: 1.7;">${blocks.join("")}</div>`;
+}
+
 function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error = null) {
   if (status === "loading") {
     return `<div id="${escapeHtml(`${uid}-content`)}" class="modal-body position-relative text-center p-5"><button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" aria-label="Schließen" title="Schließen"></button><div class="spinner-border gf-spinner-forest" role="status"><span class="visually-hidden">Details werden geladen …</span></div><p class="mt-3 text-muted">Details werden geladen …</p></div>`;
@@ -1677,7 +1847,7 @@ function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error
 
   const cafeLabels = gastroTypeCatalog().filter((entry) => entry.group === "cafe").map((entry) => entry.label);
   const typeBadges = gastroTypeLabels(item)
-    .map((label) => `<span class="badge ${cafeLabels.includes(label) ? "gf-badge-cafe" : "gf-badge-restaurant"} px-2.5 py-1.5 fs-6 fw-semibold">${cafeLabels.includes(label) ? "☕" : "🍽️"} ${escapeHtml(label)}</span>`)
+    .map((label) => `<span class="badge ${cafeLabels.includes(label) ? "gf-badge-cafe" : "gf-badge-restaurant"} px-2.5 py-1.5 fs-6 fw-semibold d-inline-flex align-items-center gap-1">${gastroIcon(cafeLabels.includes(label) ? "cup" : "fork")}<span>${escapeHtml(label)}</span></span>`)
     .join("\n        ");
   const cuisines = typeof item.cuisines === "string" && item.cuisines.trim()
     ? item.cuisines
@@ -1694,7 +1864,7 @@ function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error
           <span class="gf-detail-hero-gallery-badge">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
             <span>${images.length > 1 ? `1 von ${images.length} Fotos` : "Vollbildansicht"}</span>
-            <span class="gf-gallery-zoom-hint">🔍</span>
+            <span class="gf-gallery-zoom-hint">${gastroIcon("search")}</span>
           </span>
           <span class="gf-detail-hero-caption">
             <span class="gf-detail-hero-title">${escapeHtml(name)}</span>
@@ -1720,14 +1890,12 @@ function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error
       ${renderGastroDatasetLicense(item.dataLicense)}
       <div class="d-flex flex-wrap gap-2 mb-3">
         ${typeBadges}
-        <span class="badge gf-badge-cuisine px-2.5 py-1.5 fs-6 fw-semibold">🍲 ${escapeHtml(cuisines)}</span>
+        <span class="badge gf-badge-cuisine px-2.5 py-1.5 fs-6 fw-semibold d-inline-flex align-items-center gap-1">${gastroIcon("cuisine")}<span>${escapeHtml(cuisines)}</span></span>
       </div>
 
       <div class="mb-4">
         <h5 class="fw-bold mb-2">Über diesen Gastronomiebetrieb</h5>
-        <p class="text-secondary fs-6" style="line-height: 1.7;">
-          ${escapeHtml(desc)}
-        </p>
+        ${renderGastroDescription(desc)}
       </div>
 
       <div class="mb-4">
@@ -1763,12 +1931,12 @@ function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error
               ` : `<button class="btn btn-sm btn-outline-secondary w-100" disabled>Keine Koordinaten</button>`}
               ${phone ? `
                 <a href="tel:${escapeHtml(phone.replace(/[^\d+]/g, ""))}" class="btn btn-sm btn-outline-secondary w-100 d-inline-flex align-items-center justify-content-center gap-1">
-                  <span>📞 Anrufen (${escapeHtml(phone)})</span>
+                  ${gastroIcon("phone")} <span>Anrufen (${escapeHtml(phone)})</span>
                 </a>
               ` : ""}
               ${website ? `
                 <a href="${escapeHtml(safeHttpUrl(website))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary w-100 d-inline-flex align-items-center justify-content-center gap-1">
-                  <span>🌐 Website besuchen</span> <span>↗</span>
+                  ${gastroIcon("globe")} <span>Website besuchen</span> <span aria-hidden="true">↗</span>
                 </a>
               ` : ""}
             </div>
@@ -2079,10 +2247,15 @@ function updateGastroView(root, state) {
     const options = ["all", ...view.cuisineOptions.filter((value) => value !== "all")];
     cuisine.innerHTML = options.map((value) => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(value === "all" ? "Alle Küchen" : value === "missing" ? "Nicht angegeben" : value)}</option>`).join("");
   }
+  const search = root.querySelector('[data-gf-search]');
+  if (search && (typeof document === "undefined" || document.activeElement !== search) && search.value !== (state.filters.text || "")) {
+    search.value = state.filters.text || "";
+  }
   const sort = root.querySelector('[data-gf-sort]');
   if (sort) sort.value = state.sort;
   const load = root.querySelector('[data-gf-load-next]');
   if (load) {
+    load.hidden = Boolean(state.page.done);
     load.disabled = state.page.busy || state.page.done;
     load.innerHTML = state.page.busy
       ? '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Wird geladen …'
@@ -2482,13 +2655,18 @@ function openLightbox(poi, initialIndex = 0, state = null, opener = null) {
 }
 
 async function openQrModal(state) {
+  const qrUid = (state && state.runtime && state.runtime.uid) ? state.runtime.uid : "gf-app";
+  const modalId = `gf-${qrUid}-qr-modal`;
+  const bodyId = `${modalId}-body`;
+  const copyBtnId = `${modalId}-copy-btn`;
+  const copyTextId = `${modalId}-copy-text`;
   let modalEl = (typeof document !== "undefined" && document.getElementById)
-    ? (document.getElementById("gf-qr-modal") || document.getElementById("sw-qr-modal"))
+    ? document.getElementById(modalId)
     : null;
   if (!modalEl && typeof document !== "undefined" && document.createElement) {
     modalEl = document.createElement("div");
     modalEl.className = "modal fade gf-qr-modal";
-    modalEl.id = "gf-qr-modal";
+    modalEl.id = modalId;
     modalEl.tabIndex = -1;
     modalEl.setAttribute("aria-hidden", "true");
     modalEl.innerHTML = `
@@ -2497,7 +2675,7 @@ async function openQrModal(state) {
           <div class="modal-header border-0 pb-0 justify-content-end">
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
           </div>
-          <div class="modal-body px-4 pt-1 pb-4" id="gf-qr-modal-body"></div>
+          <div class="modal-body px-4 pt-1 pb-4" id="${escapeHtml(bodyId)}"></div>
         </div>
       </div>
     `;
@@ -2510,7 +2688,7 @@ async function openQrModal(state) {
     }
   }
 
-  const modalBody = modalEl && modalEl.querySelector ? modalEl.querySelector("#gf-qr-modal-body") : null;
+  const modalBody = modalEl && modalEl.querySelector ? modalEl.querySelector(`#${bodyId}`) : null;
   if (!modalBody) return;
 
   try {
@@ -2536,7 +2714,7 @@ async function openQrModal(state) {
   }
 
   modalBody.innerHTML = `
-    <div class="gf-qr-icon-wrap" style="width:48px;height:48px;margin:0 auto 12px;background:#fef2f2;color:#b91c1c;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+    <div class="gf-qr-icon-wrap" style="width:48px;height:48px;margin:0 auto 12px;background:#edf5ee;color:#193629;border-radius:50%;display:flex;align-items:center;justify-content:center;">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
         <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
         <line x1="12" y1="18" x2="12.01" y2="18"></line>
@@ -2550,12 +2728,12 @@ async function openQrModal(state) {
       ${svgHtml || '<div class="text-danger small">QR-Code konnte nicht geladen werden</div>'}
     </div>
     <div class="d-flex flex-column gap-2 mt-1">
-      <button class="btn gf-btn-forest rounded-pill py-2 px-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2" id="gf-qr-copy-btn">
+      <button class="btn gf-btn-forest gf-qr-copy-btn rounded-pill py-2 px-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2" id="${escapeHtml(copyBtnId)}">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
         </svg>
-        <span id="gf-qr-copy-text">Link kopieren</span>
+        <span id="${escapeHtml(copyTextId)}">Link kopieren</span>
       </button>
       <span class="text-muted text-truncate px-2" style="font-size: 0.75rem;" title="${escapeHtml(currentUrl)}">
         ${escapeHtml(currentUrl)}
@@ -2563,14 +2741,14 @@ async function openQrModal(state) {
     </div>
   `;
 
-  const copyBtn = document.getElementById("gf-qr-copy-btn");
-  const copyText = document.getElementById("gf-qr-copy-text");
+  const copyBtn = document.getElementById(copyBtnId);
+  const copyText = document.getElementById(copyTextId);
   if (copyBtn && copyText && typeof copyBtn.addEventListener === "function") {
     copyBtn.addEventListener("click", () => {
       const finish = () => {
         copyText.textContent = "Kopiert! ✓";
         setTimeout(() => {
-          const t = document.getElementById("gf-qr-copy-text");
+          const t = document.getElementById(copyTextId);
           if (t) t.textContent = "Link kopieren";
         }, 2000);
       };
@@ -2670,7 +2848,6 @@ function renderGastroCatalogCard(poi, uid = "gf-catalog", selected = false) {
       `}
       ${distance ? `<span class="gf-catalog-dist-badge">${escapeHtml(distance)}</span>` : ""}
     </div>
-    ${imageAttribution ? `<div class="gf-catalog-photo-credit">${imageAttribution}</div>` : ""}
     <div class="gf-catalog-body">
       <h3 class="gf-catalog-card-title">${escapeHtml(name)}</h3>
       <div class="gf-catalog-meta text-muted small mb-2">${escapeHtml(place)}</div>
@@ -2679,6 +2856,7 @@ function renderGastroCatalogCard(poi, uid = "gf-catalog", selected = false) {
         ${typeLabels.map((label) => `<span class="gf-badge${label === "Café" ? " gf-badge-cafe" : ""}">${escapeHtml(label)}</span>`).join("")}
         ${cuisine ? `<span class="gf-badge gf-badge-cuisine">${escapeHtml(cuisine)}</span>` : ""}
       </div>
+      ${imageAttribution ? `<div class="gf-catalog-photo-credit">${imageAttribution}</div>` : ""}
       <div class="gf-catalog-actions">
         <button type="button" class="btn btn-sm gf-btn-outline-forest gf-catalog-map-action" data-gf-catalog-map data-gf-id="${escapeHtml(item.id || "")}">
           ${gastroIcon("map")} <span>Auf Karte</span>
@@ -2713,6 +2891,10 @@ function renderGastroCatalog(view, state) {
     </header>
     <div class="gf-catalog-scroll">
       <div class="gf-catalog-grid">${cards}</div>
+      ${current.pois.length ? `<div class="gf-catalog-footer">
+        <span class="gf-catalog-count" data-gf="catalog-visible-count">${items.length} von ${current.pois.length} Orten angezeigt</span>
+        ${current.pois.length > items.length ? `<button type="button" class="gf-button gf-button-secondary" data-gf-catalog-show-more>Mehr anzeigen</button>` : ""}
+      </div>` : ""}
     </div>
   </div>`;
 }
@@ -2828,6 +3010,7 @@ function bindGastroShellEvents(root, state) {
   const search = root.querySelector('[data-gf-search]');
   if (search) {
     addGastroListener(search, "input", () => {
+      state.filters.text = search.value;
       if (state.runtime.debounceTimer !== null) clearTimeout(state.runtime.debounceTimer);
       state.runtime.debounceTimer = setTimeout(() => {
         state.runtime.debounceTimer = null;
@@ -2863,6 +3046,14 @@ function bindGastroShellEvents(root, state) {
       closeGastroCatalog(root, state, true);
       return;
     }
+    if (target.hasAttribute("data-gf-catalog-show-more")) {
+      event.preventDefault();
+      showMoreGastroResults(state, "catalog");
+      notify();
+      const focusTarget = root.querySelector("[data-gf-catalog-show-more]") || root.querySelector("[data-gf-catalog-close]");
+      if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
+      return;
+    }
     if (target.hasAttribute("data-gf-catalog-map")) {
       const id = target.getAttribute("data-gf-id");
       if (!id) return;
@@ -2880,6 +3071,37 @@ function bindGastroShellEvents(root, state) {
       return;
     }
   }, state);
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    addGastroListener(document, "keydown", (event) => {
+      if (!state.runtime || !state.runtime.catalogOpen) return;
+      const topOverlay = document.querySelector(".gf-detail-modal.show, .gf-qr-modal.show, .gf-lightbox-overlay.gf-lightbox-open");
+      if (topOverlay) return;
+      const overlay = root.querySelector("[data-gf-catalog-overlay]");
+      if (!overlay) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeGastroCatalog(root, state, true);
+        return;
+      }
+      if (event.key === "Tab") {
+        const focusables = [...overlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+          .filter((el) => el.getClientRects && el.getClientRects().length > 0);
+        if (!focusables.length) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }, state);
+  }
   const list = root.querySelector('[data-gf="results-list"]');
   if (list) {
     addGastroListener(list, "click", (event) => {
@@ -3130,11 +3352,12 @@ function updateGastroMarkers(root, state, view = null) {
     const typeLabels = gastroTypeLabels(poi);
     const cuisine = Array.isArray(poi.cuisines) ? poi.cuisines.join(", ") : (poi.cuisines || "");
 
+    const popupPlace = gastroPoiLocality(poi);
     const popupHtml = `
       <div class="gf-map-popup" style="min-width: 210px; max-width: 260px;">
         ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" style="width:100%; height:90px; object-fit:cover; border-radius:6px; margin-bottom:8px;" alt="${escapeHtml(poi.name || '')}">` : ""}
         <h6 class="fw-bold mb-1" style="font-size:0.92rem; color:var(--gf-forest-dark);">${escapeHtml(poi.name || 'Gastrobetrieb')}</h6>
-        <div class="text-muted small mb-2">${escapeHtml(poi.city || '')} ${distance ? `&bull; <strong>${escapeHtml(distance)}</strong>` : ''}</div>
+        <div class="text-muted small mb-2">${escapeHtml(popupPlace)}${popupPlace && distance ? " " : ""}${distance ? `&bull; <strong>${escapeHtml(distance)}</strong>` : ''}</div>
         <div class="d-flex flex-wrap gap-1 mb-2">
           ${typeLabels.map((lbl) => `<span class="badge gf-badge${lbl === 'Café' ? ' gf-badge-cafe' : ''}" style="font-size:0.68rem;">${escapeHtml(lbl)}</span>`).join('')}
           ${cuisine ? `<span class="badge gf-badge gf-badge-cuisine" style="font-size:0.68rem;">${escapeHtml(cuisine)}</span>` : ''}

@@ -25,8 +25,9 @@ async function serveRepository(page) {
     if (url.origin !== ORIGIN) return route.fulfill({ status: 204, body: "" });
     if (url.pathname.endsWith("/dzt")) {
       const query = new URLSearchParams((url.searchParams.get("path") || "").split("?")[1] || "").get("query") || "";
-      const firstPage = !/FILTER\(STR\(\?id\) >/.test(query);
-      const bindings = firstPage ? fixtures.makeGastroPage(0, 200, {}) : [];
+      const cursorMatch = query.match(/FILTER\(STR\(\?id\) > "([^"]+)"\)/);
+      const offset = cursorMatch ? Number(cursorMatch[1].match(/(\d+)$/)?.[1] || 0) : 0;
+      const bindings = offset < 1000 ? fixtures.makeGastroPage(offset, 200, {}) : [];
       return route.fulfill({ status: 200, contentType: "application/sparql-results+json", body: JSON.stringify({ results: { bindings } }) });
     }
     let file = path.join(root, decodeURIComponent(url.pathname));
@@ -45,7 +46,7 @@ for (const [width, height] of [[390, 844], [320, 700]]) {
       await serveRepository(page);
       await page.goto(`${ORIGIN}/app/#startseite`);
       const state = "document.querySelector('#main-content').gastroState";
-      await page.waitForFunction(`${state}&&${state}.byId.size===200&&!${state}.page.busy`, null, { timeout: 30000 });
+      await page.waitForFunction(`${state}&&${state}.byId.size>=200&&!${state}.page.busy`, null, { timeout: 30000 });
       await page.locator("[data-gf-bottom-switcher]").tap();
       await page.waitForFunction(`${state}.runtime.mobileView==='list'`);
       await page.evaluate(() => {

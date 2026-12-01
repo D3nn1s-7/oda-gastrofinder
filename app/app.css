@@ -445,7 +445,7 @@ body.gf-app-fullscreen #main-content {
 .gf-search input {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0;
   color: var(--gf-ink);
   background: transparent;
@@ -727,7 +727,7 @@ body.gf-app-fullscreen #main-content {
 }
 
 .gf-button-secondary {
-  color: var(--gf-forest);
+  color: var(--gf-forest-dark);
   background: var(--gf-surface-strong);
 }
 
@@ -788,13 +788,23 @@ body.gf-app-fullscreen #main-content {
   gap: .4rem;
 }
 
+/* Kartensteuerung unten rechts: Zoom und Home als bündiger Block mit gleicher Breite,
+   Rundung, Rahmen und Schatten; Bedienflächen 44 × 44 px. */
+.gf-home-control-bar,
+.leaflet-bottom.leaflet-right .leaflet-control-zoom {
+  margin-right: 14px !important;
+  border: 1px solid var(--gf-line) !important;
+  border-radius: .65rem !important;
+  overflow: hidden;
+  box-shadow: var(--gf-shadow-soft) !important;
+}
+
 .gf-home-control-bar {
   margin-bottom: 22px !important;
-  margin-right: 14px !important;
-  border: 1px solid rgba(203, 213, 225, 0.9) !important;
-  border-radius: 8px !important;
-  overflow: hidden;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2) !important;
+}
+
+.leaflet-bottom.leaflet-right .leaflet-control-zoom {
+  margin-bottom: 8px !important;
 }
 
 .gf-home-button,
@@ -803,10 +813,10 @@ body.gf-app-fullscreen #main-content {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 34px !important;
-  height: 34px !important;
+  width: 44px !important;
+  height: 44px !important;
   color: var(--gf-forest) !important;
-  background: #fff !important;
+  background: var(--gf-surface-glass-strong) !important;
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -819,14 +829,6 @@ body.gf-app-fullscreen #main-content {
 .gf-map-home-btn:hover {
   color: var(--gf-forest-dark) !important;
   background: var(--gf-surface-strong) !important;
-}
-
-.leaflet-bottom.leaflet-right .leaflet-control-zoom {
-  margin-bottom: 6px !important;
-  margin-right: 14px !important;
-  border-radius: 8px !important;
-  overflow: hidden;
-  border: 1px solid rgba(203, 213, 225, 0.9) !important;
 }
 
 .gf-edge-tab {
@@ -877,15 +879,33 @@ body.gf-app-fullscreen #main-content {
 }
 
 .gf-status {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
+  position: absolute;
+  bottom: 4.2rem;
+  left: calc(18px + clamp(20rem, 28vw, 26rem) + 1rem);
+  z-index: 985;
+  max-width: min(32rem, calc(100vw - clamp(20rem, 28vw, 26rem) - 8rem));
+  margin: 0;
+  padding: .48rem .85rem;
+  color: var(--gf-ink);
+  background: var(--gf-surface-glass-strong);
+  border: 1px solid var(--gf-line);
+  border-radius: .75rem;
+  box-shadow: var(--gf-shadow-soft);
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.gf-status:empty {
+  display: none;
+}
+
+.gf-cockpit-collapsed .gf-status {
+  left: 1.1rem;
+  bottom: 4.5rem;
+  max-width: calc(100vw - 8rem);
 }
 
 .gf-legend {
@@ -1000,15 +1020,6 @@ body.gf-app-fullscreen #main-content {
   border: 1px solid var(--gf-line);
 }
 
-.leaflet-control-zoom {
-  margin-right: 1rem !important;
-  margin-bottom: 5.2rem !important;
-  border: 1px solid var(--gf-line) !important;
-  border-radius: .65rem !important;
-  overflow: hidden;
-  box-shadow: var(--gf-shadow-soft) !important;
-}
-
 .leaflet-control-zoom a {
   width: 44px !important;
   height: 44px !important;
@@ -1059,15 +1070,33 @@ body.gf-app-fullscreen #main-content {
   line-height: 1.05;
 }
 
-.gf-catalog-header p:last-child {
+.gf-catalog-header p:last-child,
+.gf-catalog-subtitle {
   margin: .35rem 0 0;
-  color: var(--gf-muted);
-  font-size: .8rem;
+  color: #4a5951;
+  font-size: .82rem;
 }
 
 .gf-catalog-header .gf-button {
   flex: 0 0 auto;
   min-height: 44px;
+}
+
+.gf-catalog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--gf-line);
+}
+
+.gf-catalog-count {
+  color: #4a5951;
+  font-size: .84rem;
+  font-weight: 600;
 }
 
 .gf-catalog-scroll {
@@ -1084,7 +1113,8 @@ body.gf-app-fullscreen #main-content {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: 1rem;
-  align-items: start;
+  /* Karten einer Reihe gleich hoch; die Schaltflächen stehen dadurch auf einer Linie. */
+  align-items: stretch;
 }
 
 .gf-catalog-card {
@@ -1167,11 +1197,11 @@ body.gf-app-fullscreen #main-content {
   -webkit-backdrop-filter: blur(4px);
 }
 
+/* Bildnachweis im Kartentext unter den Kategorien: Titel fluchten in der Reihe,
+   unterschiedlich lange Nachweise verschieben nur den Bereich vor den Schaltflächen. */
 .gf-catalog-photo-credit {
-  padding: .55rem 1rem;
+  margin-bottom: .75rem;
   color: var(--gf-ink);
-  background: var(--gf-surface-strong);
-  border-bottom: 1px solid var(--gf-line);
   font-size: .75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -1476,6 +1506,17 @@ body.gf-app-fullscreen #main-content {
   .gf-cockpit {
     width: clamp(19rem, 30vw, 23rem);
   }
+
+  .gf-selects {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .gf-selects select {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 @media (max-width: 767.98px) {
@@ -1633,6 +1674,10 @@ body.gf-app-fullscreen #main-content {
     padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 48px + .75rem);
   }
 
+  .gf-mobile-list:has(.gf-status:not(:empty)) .gf-results-footer {
+    padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 48px + 4.8rem);
+  }
+
   .gf-map-controls {
     display: none !important;
   }
@@ -1644,7 +1689,6 @@ body.gf-app-fullscreen #main-content {
 
   .leaflet-bottom.leaflet-right .leaflet-control-zoom {
     margin-right: .65rem !important;
-    margin-bottom: 5.6rem !important;
   }
 
   .gf-area-button {
@@ -1663,16 +1707,34 @@ body.gf-app-fullscreen #main-content {
   }
 
   .gf-status {
-    right: .65rem;
-    bottom: 4.1rem;
+    top: 7.4rem;
+    right: auto;
+    bottom: auto;
     left: .65rem;
-    padding: .2rem .4rem;
-    background: rgba(255, 253, 248, .78);
-    border-radius: .5rem;
-    font-size: .65rem;
+    max-width: calc(100vw - 1.3rem);
+    padding: .42rem .75rem;
+    background: var(--gf-surface-glass-strong);
+    font-size: .72rem;
+    z-index: 995;
+  }
+
+  .gf-cockpit-collapsed .gf-status {
+    top: 7.4rem;
+    left: .65rem;
+    bottom: auto;
+    max-width: calc(100vw - 1.3rem);
   }
 
   /* Je Zeile ein Etikett mit seinem Feld, damit „Sortierung“ nicht von seinem Feld getrennt wird. */
+  .gf-mobile-list .gf-status,
+  .gf-mobile-list.gf-cockpit-collapsed .gf-status {
+    top: auto;
+    right: .65rem;
+    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 48px + .45rem);
+    left: .65rem;
+    max-width: none;
+  }
+
   .gf-selects {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1707,6 +1769,60 @@ body.gf-app-fullscreen #main-content {
 
   .gf-cockpit-brand strong {
     font-size: .95rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1149.98px) {
+  .gf-cockpit {
+    top: 14px;
+    left: 14px;
+    width: 18.5rem;
+  }
+
+  .gf-floating-actions {
+    top: 14px;
+    right: 14px;
+    gap: .3rem;
+    padding: .22rem;
+  }
+
+  .gf-floating-button:not(.gf-floating-primary) {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .gf-floating-button:not(.gf-floating-primary) span {
+    display: none;
+  }
+
+  .gf-brandbar {
+    top: 14px;
+    left: calc(14px + 18.5rem + 12px);
+    min-width: 0;
+    max-width: calc(100vw - 18.5rem - 268px);
+    padding: .48rem .75rem;
+    transform: none;
+  }
+
+  .gf-brandbar strong {
+    font-size: .94rem;
+  }
+
+  .gf-brandbar span,
+  .gf-brandbar small {
+    font-size: .63rem;
+  }
+
+  .gf-cockpit-collapsed .gf-brandbar {
+    left: 14px;
+    max-width: calc(100vw - 248px);
+  }
+
+  .gf-status {
+    left: calc(14px + 18.5rem + 12px);
+    max-width: calc(100vw - 18.5rem - 95px);
   }
 }
 
@@ -2072,17 +2188,27 @@ body.gf-app-themed .gf-dataset-license a {
 }
 
 .gf-card-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   font-size: 0.75rem;
-  color: #64748b;
+  color: #4f5e56;
   margin-bottom: 4px;
-  white-space: nowrap;
+  min-width: 0;
+}
+
+.gf-card-meta > span:first-child:not(.gf-distance-badge) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gf-distance-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--gf-forest, #28543d);
-  margin-left: 4px;
+  margin-left: 0;
 }
 
 .gf-btn-detail-link {
@@ -2181,8 +2307,8 @@ body.gf-app-themed .gf-dataset-license a {
   top: 16px;
   right: 16px;
   z-index: 20;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50% !important;
   background: rgba(15, 23, 42, 0.65) !important;
   backdrop-filter: blur(8px);
@@ -2404,8 +2530,8 @@ body.gf-app-themed .gf-dataset-license a {
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: #ffffff;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -2658,8 +2784,53 @@ body.gf-app-themed .gf-dataset-license a {
 }
 
 .gf-badge-cafe {
-  background: var(--gf-copper) !important;
+  background: var(--gf-copper-dark) !important;
   color: #ffffff !important;
+}
+
+.gf-detail-modal .btn-close,
+.gf-qr-modal .btn-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.gf-detail-modal .modal-body .btn,
+.gf-detail-modal .modal-footer .btn,
+.gf-qr-modal .btn {
+  min-height: 44px;
+}
+
+.gf-detail-modal .btn-outline-secondary,
+.gf-qr-modal .btn-outline-secondary,
+.gf-root .btn-outline-secondary {
+  color: #3f4a44;
+  border-color: #6b7870;
+}
+
+.gf-detail-modal .text-muted,
+.gf-map-popup .text-muted {
+  color: #4a5951 !important;
+}
+
+.gf-detail-desc-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--gf-forest-dark);
+  margin: .9rem 0 .35rem;
+}
+
+.gf-detail-desc-p {
+  margin: 0 0 .65rem;
+}
+
+.gf-detail-desc-p:last-child,
+.gf-detail-desc-list:last-child {
+  margin-bottom: 0;
+}
+
+.gf-detail-desc-list {
+  margin: 0 0 .65rem;
+  padding-left: 1.25rem;
 }
 
 .gf-badge-cuisine {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 - 2026-12-01
+- CHG: Entscheidung 1A: Alle DZT-Gastronomiebetriebe werden unabhängig von ihrer Datensatzlizenz übernommen; direkte `sdLicense`-IRIs/`xsd:anyURI`-Literale, verschachtelte `schema:license`-Angaben (inkl. Public Domain Mark / DL-DE / nicht-CC) sowie vorhandene Quellenattributionen werden ohne Ausschluss ausgewiesen.
+- FIX: `buildDetailQuery()` fragt jetzt alle 15 Betriebsarten aus `gastroTypeCatalog()` ab statt nur `schema:Restaurant` und `schema:CafeOrCoffeeShop`.
+- FIX: Katalog zeigt Kacheln einheitlich hoch sowie auf gleicher Höhe für Titel/Schaltflächen (`catalog-rows.browser.cjs`) und blättert ab 24 Treffern mit „Mehr anzeigen“ weiter; `Escape` und `Tab`-Fokusfalle unterstützen die Tastaturbedienung.
+- FIX: Tablet-Ansicht (`768–1149 px`): `.gf-brandbar` überlappt weder Cockpit noch Actions, der Cockpit-Toggle ist direkt klickbar und „Sortierung“ bleibt in der Zeile seines Auswahlfelds.
+- FIX: Status- und Fehlerleiste (`.gf-status`) ist jetzt auf Desktop, Tablet und Mobile sichtbar positioniert; Zoom- und Home-Steuerung sind rechtsbündig mit ≥44 × 44 px angeglichen (`map-controls.browser.cjs`); „Weitere Daten laden“ blendet am Quellenende (`page.done`) aus; Karten-Popup nutzt `address.locality` als Fallback für `poi.city`; Suchbegriff bleibt bei Seitenwechsel (`#beschreibung` → `#startseite`) erhalten.
+- ENH: Suche berücksichtigt Betriebsarten, ignoriert Akzente/Diakritika (`cafe` → `Café`) und kombiniert Mehrwort-Anfragen feldübergreifend; `servesCuisine` bevorzugt deutsche Einträge und bereinigt mehrsprachige/Groß-Klein-Duplikate; Detailbeschreibungen formatieren Markdown (Überschriften, Fett/Kursiv, sichere Links, Listen) und HTML-Entitäten sicher.
+- ENH: Detaildialog nutzt `gastroIcon`-SVGs statt Emojis; QR-Modal verwendet grüne Palette und instanzgebundene IDs (`uid`); Distanzbadge auf Listenkarten wird nicht mehr abgeschnitten; Bedienelemente erreichen ≥44 × 44 px und Texte/Badges (`gf-badge-cafe`, Katalog-Untertitel, Sekundärbuttons) ≥4,5:1 Kontrast.
+- DOC/TEST: `assets/schema.json`, `app/vendor/THIRD-PARTY.md`, `README.md`, `app-package.json`, `odas-config/config.json` und Store-Screenshots auf `1.5.0` aktualisiert; `tests/review-fixes.test.cjs` und `tests/review-ui.browser.cjs` ergänzt.
+
 ## 1.4.1 - 2026-12-01
 - FIX: Smartphone: Die Kopfzeile mit App-Name, Ort und Umkreis stößt nicht mehr an die schwebenden Knöpfe (bisher ragte sie bei 390 px um 17 px, bei 320 px um 61 px darunter); lange Zeilen werden gekürzt.
 - FIX: Smartphone: „Küche“ und „Sortierung“ stehen jeweils neben ihrem Auswahlfeld; das Sortierfeld rutscht nicht mehr unter sein Etikett.

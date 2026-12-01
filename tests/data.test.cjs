@@ -95,12 +95,12 @@ test("Bildangaben bleiben objektbezogen und werden nicht von der Datensatzlizenz
   assert.equal(result.pois[0].images[2].licenseUrl, "", "keine Bildlizenz aus der Datensatzlizenz");
 });
 
-test("eine unbekannte oder fehlende Datensatzlizenz sperrt den Betrieb", () => {
+test("unbekannte oder fehlende Datensatzlizenzen behalten den Betrieb ohne Sperre", () => {
   const api = loadAppWithFixtures();
   for (const licenseUrl of [null, "https://example.org/unknown-license"]) {
     const result = normalize(api, api.makeGastroRows({ licenseUrl }));
-    assert.equal(result.pois.length, 0);
-    assert.equal(result.excluded[0].reason, "rights");
+    assert.equal(result.pois.length, 1);
+    assert.equal(result.excluded.length, 0);
   }
 });
 
