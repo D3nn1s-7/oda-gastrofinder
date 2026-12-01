@@ -1519,7 +1519,8 @@ body.gf-app-fullscreen #main-content {
     top: 10px;
     left: 10px;
     min-width: 0;
-    max-width: calc(100vw - 112px);
+    /* Platz für die drei schwebenden Knöpfe (rund 148 px) samt Rändern und Abstand. */
+    max-width: calc(100vw - 180px);
     padding: .5rem .7rem;
     text-align: left;
     transform: none;
@@ -1671,12 +1672,15 @@ body.gf-app-fullscreen #main-content {
     font-size: .65rem;
   }
 
+  /* Je Zeile ein Etikett mit seinem Feld, damit „Sortierung“ nicht von seinem Feld getrennt wird. */
   .gf-selects {
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
   }
 
   .gf-selects select {
-    flex: 1 1 8rem;
+    width: 100%;
     min-width: 0;
   }
 
@@ -1684,7 +1688,13 @@ body.gf-app-fullscreen #main-content {
 
 @media (max-width: 360px) {
   .gf-brandbar {
-    max-width: calc(100vw - 104px);
+    gap: .5rem;
+    max-width: calc(100vw - 176px);
+  }
+
+  .gf-brandbar-logo {
+    width: 24px;
+    height: 24px;
   }
 
   .gf-brandbar strong {

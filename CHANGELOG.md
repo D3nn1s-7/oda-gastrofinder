@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 - 2026-12-01
+- FIX: Smartphone: Die Kopfzeile mit App-Name, Ort und Umkreis stößt nicht mehr an die schwebenden Knöpfe (bisher ragte sie bei 390 px um 17 px, bei 320 px um 61 px darunter); lange Zeilen werden gekürzt.
+- FIX: Smartphone: „Küche“ und „Sortierung“ stehen jeweils neben ihrem Auswahlfeld; das Sortierfeld rutscht nicht mehr unter sein Etikett.
+- TEST: opt-in Browserregression `tests/mobile-header.browser.cjs` (Google Chrome, 390/360/320 px).
+- DOC: Mobile Storebilder neu aufgenommen.
+
 ## 1.4.0 - 2026-12-01
 - ENH: Weitere Gastronomie-Typen der Quelle, exakt nach Typ und ohne Stichwörter: aus ODTA gehobene Küche, vegetarisches Restaurant, Bistro, Hütte, Imbiss, Biergarten, Weinbar, Cocktailbar; aus schema.org Bistro, Eisdiele, Imbiss, Biergarten, Bar. Bisher fehlten Betriebe, die nur ihren Spezialtyp tragen (z. B. alle 339 `odta:FineDiningRestaurant`). Nicht aufgenommen: `schema:FoodEstablishment` und `odta:Inn` (überwiegend Unterkünfte).
 - ENH: Filter nach Betriebsart mit fünf Gruppen (Restaurants, Cafés & Eis, Imbiss, Biergärten, Bars); Gruppen ohne Betrieb im Suchgebiet werden ausgeblendet. Karten, Katalog und Details zeigen die genaue Betriebsart.
