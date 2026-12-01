@@ -3,19 +3,19 @@
   "app-entwickler-name": "ondics-gmbh",
   "name-in-url": "gastrofinder",
   "name": "Gastrofinder",
-  "app-version": "1.3.0",
+  "app-version": "1.4.0",
   "app-package-version": "2",
   "odas-app-icon": "assets/odas-app-icon.svg",
   "app-icon": "assets/odas-app-icon.svg",
-  "kurzbeschreibung": "Restaurants und Cafés der Region aus dem DZT Knowledge Graph: Karte, Suche, Filter nach Küche und Typ, Öffnungszeiten und Kontakt.",
+  "kurzbeschreibung": "Restaurants, Cafés, Imbisse, Biergärten und Bars der Region aus dem DZT Knowledge Graph: Karte, Suche, Filter, Öffnungszeiten und Kontakt.",
   "beschreibung": [
     "_multiline_",
-    "Der Gastrofinder erschließt Restaurants und Cafés aus dem DZT Knowledge Graph für kommunale Portale. Karte, Ergebnisliste, Katalog und Detaildialog zeigen den geladenen Bestand eines vom Portal festgelegten Suchgebiets.",
+    "Der Gastrofinder erschließt Restaurants, Cafés, Imbisse, Biergärten und Bars aus dem DZT Knowledge Graph für kommunale Portale. Karte, Ergebnisliste, Katalog und Detaildialog zeigen den geladenen Bestand eines vom Portal festgelegten Suchgebiets.",
     "Für wen ist diese App? Bürgerinnen, Bürger und Gäste finden ohne besondere Datenkenntnisse Betriebe nach Name, Ort, Küche und Typ. Ort und Umkreis werden vom Portalbetreiber festgelegt.",
     "",
     "## Methodik",
     "",
-    "Die Abfrage berücksichtigt ausschließlich die exakten schema.org-Typen `Restaurant` und `CafeOrCoffeeShop`. Die App wählt die Betriebe über ihre Koordinaten im Suchgebiet aus und lädt sie automatisch in Seiten zu je 200, bis das Suchgebiet vollständig geladen ist. Nach fünf Seiten (1.000 Betrieben) endet das automatische Laden; weitere Seiten lassen sich nachladen, und bis dahin gelten Filter und Sortierung für den geladenen Bestand. Zeilen mit derselben Kennung werden zu einem Eintrag zusammengeführt. Die Angaben stammen von den Datenlieferanten des DZT Knowledge Graph und sind keine vollständige Liste aller Gastronomiebetriebe der Region.",
+    "Die Abfrage berücksichtigt ausschließlich exakte Gastronomie-Typen aus schema.org und ODTA: Restaurant, gehobene Küche, vegetarisches Restaurant, Bistro, Hütte, Café, Eisdiele, Imbiss, Biergarten, Bar, Weinbar und Cocktailbar. Stichwörter im Namen spielen keine Rolle. Betriebe, die die Quelle nur allgemein als Gastronomiebetrieb oder als Unterkunft führt, erscheinen nicht. Die App wählt die Betriebe über ihre Koordinaten im Suchgebiet aus und lädt sie automatisch in Seiten zu je 200, bis das Suchgebiet vollständig geladen ist. Nach fünf Seiten (1.000 Betrieben) endet das automatische Laden; weitere Seiten lassen sich nachladen, und bis dahin gelten Filter und Sortierung für den geladenen Bestand. Zeilen mit derselben Kennung werden zu einem Eintrag zusammengeführt. Die Angaben stammen von den Datenlieferanten des DZT Knowledge Graph und sind keine vollständige Liste aller Gastronomiebetriebe der Region.",
     "Beschreibung, Öffnungszeiten und weitere Detailangaben werden beim Öffnen eines Betriebs nachgeladen. Öffnungszeiten sind Quellenangaben, keine Live-Anzeige „jetzt geöffnet“. Fehlende Angaben werden erst nach erfolgreichem Detailabruf als nicht angegeben ausgewiesen.",
     "Die App zeigt alle im DZT Knowledge Graph hinterlegten Bilder eines Betriebs mit den dort vorhandenen Urheber-, Lizenz- und Quellenangaben; Bildrechte werden von der App nicht geprüft. Die Datensatzlizenz wird getrennt angezeigt und nicht als Bildlizenz übernommen. Ohne Foto erscheint eine eigene Illustration. Die Rohdatenansicht bildet die verwendeten RDF-Tripel als JSON-LD ab.",
     "",
@@ -57,7 +57,7 @@
     "assets/Mobile_Screenshot_3.png"
   ],
   "daten": {
-    "beschreibung": "Die App normalisiert SPARQL-Bindings des DZT Knowledge Graph zu regionalen Restaurant- und Café-Betrieben. Die Lizenz- und Bildnachweise bleiben objektbezogen erhalten.",
+    "beschreibung": "Die App normalisiert SPARQL-Bindings des DZT Knowledge Graph zu regionalen Gastronomiebetrieben. Die Lizenz- und Bildnachweise bleiben objektbezogen erhalten.",
     "schema": "assets/schema.json",
     "beispiel": "Die Quelle liefert JSON-LD-/SPARQL-Bindings mit stabiler Quell-ID, RDF-Typ, Geo-Knoten, Adressknoten, strukturierten Küchen, Kontakten, Öffnungszeiten sowie Lizenz- und Bildnachweisen. Daraus entsteht ein GastroPoi-Datensatz mit id, types, name, address, lat, lng, distanceKm, cuisines, images, dataLicense, description, openingHours, websites und telephones.",
     "beispiel-url": "https://proxy.opendatagermany.io/api/ts/v1/kg/sparql"
@@ -122,12 +122,12 @@
       "hilfe": "Der Markdown-Inhalt wird im Menüpunkt Über diese App angezeigt.",
       "default": [
         "_multiline_",
-        "Der Gastrofinder erschließt Restaurants und Cafés aus dem DZT Knowledge Graph für kommunale Portale. Karte, Ergebnisliste, Katalog und Detaildialog zeigen den geladenen Bestand eines vom Portal festgelegten Suchgebiets.",
+        "Der Gastrofinder erschließt Restaurants, Cafés, Imbisse, Biergärten und Bars aus dem DZT Knowledge Graph für kommunale Portale. Karte, Ergebnisliste, Katalog und Detaildialog zeigen den geladenen Bestand eines vom Portal festgelegten Suchgebiets.",
         "Für wen ist diese App? Bürgerinnen, Bürger und Gäste finden ohne besondere Datenkenntnisse Betriebe nach Name, Ort, Küche und Typ. Ort und Umkreis werden vom Portalbetreiber festgelegt.",
         "",
         "## Methodik",
         "",
-        "Die Abfrage berücksichtigt ausschließlich die exakten schema.org-Typen `Restaurant` und `CafeOrCoffeeShop`. Die App wählt die Betriebe über ihre Koordinaten im Suchgebiet aus und lädt sie automatisch in Seiten zu je 200, bis das Suchgebiet vollständig geladen ist. Nach fünf Seiten (1.000 Betrieben) endet das automatische Laden; weitere Seiten lassen sich nachladen, und bis dahin gelten Filter und Sortierung für den geladenen Bestand. Zeilen mit derselben Kennung werden zu einem Eintrag zusammengeführt. Die Angaben stammen von den Datenlieferanten des DZT Knowledge Graph und sind keine vollständige Liste aller Gastronomiebetriebe der Region.",
+        "Die Abfrage berücksichtigt ausschließlich exakte Gastronomie-Typen aus schema.org und ODTA: Restaurant, gehobene Küche, vegetarisches Restaurant, Bistro, Hütte, Café, Eisdiele, Imbiss, Biergarten, Bar, Weinbar und Cocktailbar. Stichwörter im Namen spielen keine Rolle. Betriebe, die die Quelle nur allgemein als Gastronomiebetrieb oder als Unterkunft führt, erscheinen nicht. Die App wählt die Betriebe über ihre Koordinaten im Suchgebiet aus und lädt sie automatisch in Seiten zu je 200, bis das Suchgebiet vollständig geladen ist. Nach fünf Seiten (1.000 Betrieben) endet das automatische Laden; weitere Seiten lassen sich nachladen, und bis dahin gelten Filter und Sortierung für den geladenen Bestand. Zeilen mit derselben Kennung werden zu einem Eintrag zusammengeführt. Die Angaben stammen von den Datenlieferanten des DZT Knowledge Graph und sind keine vollständige Liste aller Gastronomiebetriebe der Region.",
         "Beschreibung, Öffnungszeiten und weitere Detailangaben werden beim Öffnen eines Betriebs nachgeladen. Öffnungszeiten sind Quellenangaben, keine Live-Anzeige „jetzt geöffnet“. Fehlende Angaben werden erst nach erfolgreichem Detailabruf als nicht angegeben ausgewiesen.",
         "Die App zeigt alle im DZT Knowledge Graph hinterlegten Bilder eines Betriebs mit den dort vorhandenen Urheber-, Lizenz- und Quellenangaben; Bildrechte werden von der App nicht geprüft. Die Datensatzlizenz wird getrennt angezeigt und nicht als Bildlizenz übernommen. Ohne Foto erscheint eine eigene Illustration. Die Rohdatenansicht bildet die verwendeten RDF-Tripel als JSON-LD ab.",
         "",
@@ -247,7 +247,7 @@
     "apiurls": {
       "label": "URLs zu Datenressourcen",
       "category": "datenherkunft",
-      "hilfe": "Diese App benötigt die Wissensdatenbank-Ressource „DZT Knowledge Graph (SPARQL)“ und liest Restaurant- und Café-Datensätze ausschließlich über das ODAS-DZT-Relay.",
+      "hilfe": "Diese App benötigt die Wissensdatenbank-Ressource „DZT Knowledge Graph (SPARQL)“ und liest Gastronomie-Datensätze ausschließlich über das ODAS-DZT-Relay.",
       "typ": "array",
       "format": {
         "typ": "url",

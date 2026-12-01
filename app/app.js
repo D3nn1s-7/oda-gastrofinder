@@ -436,6 +436,50 @@ function dztError(code, message, status, retryAt) {
   return error;
 }
 
+// Gastronomie-Typen der Quelle: exakte schema.org- und ODTA-Typen mit Anzeigename und
+// Filtergruppe (Zählung 2026-12-01). Nicht enthalten: schema:FoodEstablishment (auch
+// Hofläden, Märkte, Veranstaltungen) und odta:Inn (überwiegend Unterkünfte).
+function gastroTypeCatalog() {
+  return [
+    { uri: "https://schema.org/Restaurant", label: "Restaurant", group: "restaurant" },
+    { uri: "https://odta.io/voc/FineDiningRestaurant", label: "Gehobene Küche", group: "restaurant" },
+    { uri: "https://odta.io/voc/VegetarianRestaurant", label: "Vegetarisch", group: "restaurant" },
+    { uri: "https://odta.io/voc/Bistro", label: "Bistro", group: "restaurant" },
+    { uri: "https://schema.org/Bistro", label: "Bistro", group: "restaurant" },
+    { uri: "https://odta.io/voc/AlmOrHut", label: "Hütte", group: "restaurant" },
+    { uri: "https://schema.org/CafeOrCoffeeShop", label: "Café", group: "cafe" },
+    { uri: "https://schema.org/IceCreamShop", label: "Eisdiele", group: "cafe" },
+    { uri: "https://schema.org/FastFoodRestaurant", label: "Imbiss", group: "snack" },
+    { uri: "https://odta.io/voc/SnackBar", label: "Imbiss", group: "snack" },
+    { uri: "https://odta.io/voc/BeerGarden", label: "Biergarten", group: "beergarden" },
+    { uri: "https://schema.org/Biergarten", label: "Biergarten", group: "beergarden" },
+    { uri: "https://schema.org/BarOrPub", label: "Bar", group: "bar" },
+    { uri: "https://odta.io/voc/WineBar", label: "Weinbar", group: "bar" },
+    { uri: "https://odta.io/voc/CocktailBar", label: "Cocktailbar", group: "bar" },
+  ];
+}
+
+function gastroTypeGroups() {
+  return [
+    { key: "restaurant", label: "Restaurants" },
+    { key: "cafe", label: "Cafés & Eis" },
+    { key: "snack", label: "Imbiss" },
+    { key: "beergarden", label: "Biergärten" },
+    { key: "bar", label: "Bars" },
+  ];
+}
+
+function renderGastroTypeFilterButtons() {
+  return [{ key: "all", label: "Alle" }, ...gastroTypeGroups()]
+    .map((group) => `<button type="button" data-gf-filter="${group.key}" aria-pressed="${group.key === "all" ? "true" : "false"}">${escapeHtml(group.label)} <span data-gf-count="${group.key}">0</span></button>`)
+    .join("");
+}
+
+function gastroTypeGroupsOf(poi) {
+  const types = (poi && poi.types) || [];
+  return [...new Set(gastroTypeCatalog().filter((entry) => types.includes(entry.uri)).map((entry) => entry.group))];
+}
+
 function buildSparqlPrefixes() {
   return [
     "PREFIX schema: <https://schema.org/>",
@@ -561,7 +605,7 @@ function buildOverviewQuery(region, cursor = "") {
   const lat = `(xsd:double(?geoLat) - ${Number(region.lat)})`;
   const lng = `((xsd:double(?geoLng) - ${Number(region.lng)}) * ${box.cosLat})`;
   const idPage = `SELECT DISTINCT ?id WHERE {
-    VALUES ?targetType { schema:Restaurant schema:CafeOrCoffeeShop }
+    VALUES ?targetType { ${gastroTypeCatalog().map((entry) => `<${entry.uri}>`).join(" ")} }
     ?id a ?targetType ; schema:geo ?geoNode .
     ?geoNode schema:latitude ?geoLat ; schema:longitude ?geoLng .
     FILTER(xsd:double(?geoLat) >= ${box.minLat} && xsd:double(?geoLat) <= ${box.maxLat})
@@ -847,7 +891,7 @@ function normalizeDztRows(bindings, region, stage) {
   for (const id of sourceIds) {
     const group = groups.get(id);
     const types = [...new Set(directValues(group, "http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
-      .filter((value) => ["https://schema.org/Restaurant", "https://schema.org/CafeOrCoffeeShop"].includes(value)))];
+      .filter((value) => gastroTypeCatalog().some((entry) => entry.uri === value)))];
     const exclude = (reason) => {
       if (!excludedIds.has(id)) {
         excluded.push({ id, reason });
@@ -1057,12 +1101,7 @@ function stateMatchesCuisine(poi, cuisine) {
 
 function stateMatchesType(poi, type) {
   if (!type || type === "all") return true;
-  const uri = type === "restaurant"
-    ? "https://schema.org/Restaurant"
-    : type === "cafe"
-      ? "https://schema.org/CafeOrCoffeeShop"
-      : "";
-  return uri && poi.types.includes(uri);
+  return gastroTypeGroupsOf(poi).includes(type);
 }
 
 function comparePoiOrder(a, b, sort) {
@@ -1080,11 +1119,13 @@ function deriveGastroView(state) {
   const all = Array.from(state.byId.values());
   const filters = state.filters || { text: "", type: "all", cuisine: "all" };
   const base = all.filter((poi) => stateMatchesText(poi, filters.text) && stateMatchesCuisine(poi, filters.cuisine));
-  const counts = {
-    all: base.length,
-    restaurant: base.filter((poi) => poi.types.includes("https://schema.org/Restaurant")).length,
-    cafe: base.filter((poi) => poi.types.includes("https://schema.org/CafeOrCoffeeShop")).length,
-  };
+  // counts: passend zu Text- und Küchenfilter; totals: im geladenen Bestand (blendet leere Gruppen aus).
+  const counts = { all: base.length };
+  const totals = { all: all.length };
+  for (const group of gastroTypeGroups()) {
+    counts[group.key] = base.filter((poi) => stateMatchesType(poi, group.key)).length;
+    totals[group.key] = all.filter((poi) => stateMatchesType(poi, group.key)).length;
+  }
   const cuisineOptions = [];
   for (const poi of all) {
     if (!poi.cuisines || !poi.cuisines.length) pushUnique(cuisineOptions, "missing");
@@ -1095,7 +1136,7 @@ function deriveGastroView(state) {
   const pois = base
     .filter((poi) => stateMatchesType(poi, filters.type))
     .sort((a, b) => comparePoiOrder(a, b, state.sort));
-  return { pois, counts, cuisineOptions, partial: !state.page.done };
+  return { pois, counts, totals, cuisineOptions, partial: !state.page.done };
 }
 
 function showMoreGastroResults(state, view) {
@@ -1395,9 +1436,8 @@ function gastroIcon(name) {
 }
 
 function gastroTypeLabels(poi) {
-  const labels = [];
-  if ((poi.types || []).includes("https://schema.org/Restaurant")) labels.push("Restaurant");
-  if ((poi.types || []).includes("https://schema.org/CafeOrCoffeeShop")) labels.push("Café");
+  const types = (poi && poi.types) || [];
+  const labels = [...new Set(gastroTypeCatalog().filter((entry) => types.includes(entry.uri)).map((entry) => entry.label))];
   return labels.length ? labels : ["Gastronomie"];
 }
 
@@ -1431,10 +1471,10 @@ function renderGastroDatasetLicense(dataLicense) {
   return `<div class="gf-dataset-license"><strong>Datensatzlizenz:</strong> <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(license.label)}</a>${license.attribution ? ` · ${escapeHtml(license.attribution)}` : ""}</div>`;
 }
 
-// Eigene Illustration (MIT, Ondics) für Betriebe ohne Foto; Café nur bei reinem Café-Typ.
+// Eigene Illustration (MIT, Ondics) für Betriebe ohne Foto; Café nur bei reiner Café-Gruppe.
 function gastroPlaceholderKind(item) {
-  const types = (item && item.types) || [];
-  return types.includes("https://schema.org/CafeOrCoffeeShop") && !types.includes("https://schema.org/Restaurant") ? "cafe" : "restaurant";
+  const groups = gastroTypeGroupsOf(item);
+  return groups.length === 1 && groups[0] === "cafe" ? "cafe" : "restaurant";
 }
 
 function gastroPlaceholderArt(kind) {
@@ -1635,9 +1675,10 @@ function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error
     ? `${Number(item.distanceKm).toLocaleString("de-DE", { maximumFractionDigits: 1 })} km entfernt`
     : "";
 
-  const types = Array.isArray(item.types) ? item.types : [];
-  const isRestaurant = item.isRestaurant || types.some((t) => typeof t === "string" && t.includes("Restaurant"));
-  const isCafe = item.isCafe || types.some((t) => typeof t === "string" && (t.includes("Cafe") || t.includes("CoffeeShop") || t.includes("BarOrPub")));
+  const cafeLabels = gastroTypeCatalog().filter((entry) => entry.group === "cafe").map((entry) => entry.label);
+  const typeBadges = gastroTypeLabels(item)
+    .map((label) => `<span class="badge ${cafeLabels.includes(label) ? "gf-badge-cafe" : "gf-badge-restaurant"} px-2.5 py-1.5 fs-6 fw-semibold">${cafeLabels.includes(label) ? "☕" : "🍽️"} ${escapeHtml(label)}</span>`)
+    .join("\n        ");
   const cuisines = typeof item.cuisines === "string" && item.cuisines.trim()
     ? item.cuisines
     : (Array.isArray(item.cuisines) && item.cuisines.length ? item.cuisines.join(", ") : "Küche nicht angegeben");
@@ -1678,8 +1719,7 @@ function renderGastroHeroDetails(poi, uid = "gf-detail", status = "ready", error
     <div class="gf-detail-dialog-content modal-body p-4" id="${escapeHtml(`${uid}-content`)}">
       ${renderGastroDatasetLicense(item.dataLicense)}
       <div class="d-flex flex-wrap gap-2 mb-3">
-        ${isRestaurant ? '<span class="badge gf-badge-restaurant px-2.5 py-1.5 fs-6 fw-semibold">🍽️ Restaurant</span>' : ""}
-        ${isCafe ? '<span class="badge gf-badge-cafe px-2.5 py-1.5 fs-6 fw-semibold">☕ Café & Bar</span>' : ""}
+        ${typeBadges}
         <span class="badge gf-badge-cuisine px-2.5 py-1.5 fs-6 fw-semibold">🍲 ${escapeHtml(cuisines)}</span>
       </div>
 
@@ -1865,7 +1905,7 @@ function renderGastroShell(root, state) {
         <label class="gf-visually-hidden" for="gf-${uid}-search">Name, Ort oder Küche suchen</label>
         <div class="gf-search">${gastroIcon("search")}<input id="gf-${uid}-search" data-gf-search type="search" placeholder="Name, Ort oder Küche suchen" autocomplete="off"></div>
       </div>
-      <div class="gf-filter-buttons" role="group" aria-label="Betriebstyp"><button type="button" data-gf-filter="all" aria-pressed="true">Alle <span data-gf-count="all">0</span></button><button type="button" data-gf-filter="restaurant" aria-pressed="false">Restaurants <span data-gf-count="restaurant">0</span></button><button type="button" data-gf-filter="cafe" aria-pressed="false">Cafés <span data-gf-count="cafe">0</span></button></div>
+      <div class="gf-filter-buttons" role="group" aria-label="Betriebstyp">${renderGastroTypeFilterButtons()}</div>
       <div class="gf-selects"><label for="gf-${uid}-cuisine">Küche</label><select id="gf-${uid}-cuisine" data-gf-cuisine><option value="all">Alle Küchen</option><option value="missing">Nicht angegeben</option></select><label for="gf-${uid}-sort">Sortierung</label><select id="gf-${uid}-sort" data-gf-sort><option value="distance">Entfernung</option><option value="name">Name</option></select></div>
       <div class="gf-results-head"><div><p class="gf-eyebrow">Gut essen. Nah entdecken.</p><h1 id="gf-${uid}-results-heading" data-gf="results-heading" tabindex="-1">Ergebnisse im Suchgebiet</h1></div><span class="gf-count" data-gf="count">0 Orte</span></div>
       <div class="gf-results-scroll" data-gf="results-scroll"><div class="gf-results-list" data-gf="results-list" data-gf-results-list></div></div>
@@ -1875,7 +1915,7 @@ function renderGastroShell(root, state) {
     <button type="button" class="gf-bottom-switcher" data-gf-bottom-switcher data-gf-control="mobile-switcher" aria-pressed="false">${gastroIcon("map")}<span>Genusskarte</span></button>
     <div class="gf-map-controls" data-gf="map-controls" aria-label="Kartensteuerung"></div>
     <p class="gf-status" data-gf="status" role="status" aria-live="polite"></p>
-    <div class="gf-legend" aria-label="Kartenlegende"><span>${gastroIcon("fork")} Restaurant</span><span>${gastroIcon("cup")} Café</span><span>${gastroIcon("pin")} Auswahl bleibt erhalten</span></div>
+    <div class="gf-legend" aria-label="Kartenlegende"><span>${gastroIcon("fork")} Essen &amp; Trinken</span><span>${gastroIcon("cup")} Café &amp; Eis</span><span>${gastroIcon("pin")} Auswahl bleibt erhalten</span></div>
     
     <!-- Glassmorphism Lade-Overlay -->
     <div id="gf-${uid}-loading-overlay" class="gf-loading-overlay" data-gf-loading-overlay>
@@ -2026,9 +2066,12 @@ function updateGastroView(root, state) {
     const limit = state.view === "catalog" ? state.visible.catalog : state.visible.list;
     visibleCount.textContent = `${Math.min(limit, view.pois.length)} von ${view.pois.length} Orten`;
   }
-  for (const type of ["all", "restaurant", "cafe"]) {
+  for (const type of ["all", ...gastroTypeGroups().map((group) => group.key)]) {
     const counter = root.querySelector(`[data-gf-count="${type}"]`);
     if (counter) counter.textContent = view.counts[type];
+    // Gruppen ohne Betrieb im geladenen Bestand ausblenden; eine aktive Auswahl bleibt sichtbar.
+    const button = root.querySelector(`[data-gf-filter="${type}"]`);
+    if (button) button.hidden = type !== "all" && !view.totals[type] && state.filters.type !== type;
   }
   const cuisine = root.querySelector('[data-gf-cuisine]');
   if (cuisine && view.cuisineOptions) {
@@ -2974,9 +3017,11 @@ async function ensureGastroMapLibraries() {
 }
 
 function gastroMarkerHtml(poi, selected) {
-  const labels = gastroTypeLabels(poi);
-  const typeClass = labels.length === 2 ? "gf-marker-dual" : labels[0] === "Café" ? "gf-marker-cafe" : "gf-marker-restaurant";
-  return `<span class="gf-marker ${typeClass}${selected ? " is-selected" : ""}">${gastroIcon(labels[0] === "Café" && labels.length === 1 ? "cup" : "fork")}</span>`;
+  // Tasse für die Café-Gruppe, Besteck für alle anderen; beides zusammen als Doppelmarker.
+  const groups = gastroTypeGroupsOf(poi);
+  const cafeOnly = groups.length === 1 && groups[0] === "cafe";
+  const typeClass = cafeOnly ? "gf-marker-cafe" : groups.includes("cafe") ? "gf-marker-dual" : "gf-marker-restaurant";
+  return `<span class="gf-marker ${typeClass}${selected ? " is-selected" : ""}">${gastroIcon(cafeOnly ? "cup" : "fork")}</span>`;
 }
 
 function initGastroMap(root, state) {

@@ -1,12 +1,12 @@
 {
   "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
   "name": "gastrofinder",
-  "title": "Gastrofinder – normalisierte Restaurant- und Café-Betriebe",
+  "title": "Gastrofinder – normalisierte Gastronomiebetriebe",
   "description": "Normalisiertes internes Modell aus DZT-SPARQL-Bindings. Leere Detailfelder können vor der Detailanreicherung leer sein; die App kennzeichnet fehlende Angaben erst nach erfolgreicher Detailabfrage als nicht angegeben.",
   "primaryKey": "id",
   "fields": [
     {"name":"id","title":"Quell-ID","type":"string","description":"Stabile IRI des DZT-Betriebs; zugleich Primärschlüssel.","constraints":{"required":true}},
-    {"name":"types","title":"Schema.org-Typen","type":"array","description":"Erlaubte vollständige Typ-URIs, Restaurant und/oder CafeOrCoffeeShop."},
+    {"name":"types","title":"Schema.org- und ODTA-Typen","type":"array","description":"Vollständige Typ-URIs aus der Typliste der App (schema.org und odta.io/voc), z. B. Restaurant, CafeOrCoffeeShop, BarOrPub, BeerGarden."},
     {"name":"name","title":"Name","type":"string","description":"Anzeigename; bevorzugt deutsch, dann neutral, mit Fallback auf eine vorhandene Sprache."},
     {"name":"address","title":"Adresse","type":"object","description":"Adresse mit street, postalCode und locality; nicht belegte Detailwerte bleiben leer."},
     {"name":"lat","title":"Breitengrad","type":"number","description":"Validierter WGS84-Punkt des Betriebs."},

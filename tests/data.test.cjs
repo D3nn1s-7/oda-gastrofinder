@@ -20,10 +20,10 @@ test("Standard-Fixtures behalten einen lesbaren Namen", () => {
   assert.equal(result.pois[0].name, "Synthetic Restaurant");
 });
 
-test("nur exakte Restaurant- und Café-Typen werden zugelassen", () => {
+test("nur die exakten Gastronomie-Typen werden zugelassen", () => {
   const api = loadAppWithFixtures();
   const rejected = api.makeGastroRows({ types: ["https://schema.org/FoodEstablishment"] });
-  const bar = api.makeGastroRows({ id: "https://example.org/bar", types: ["https://schema.org/BarOrPub"] });
+  const bar = api.makeGastroRows({ id: "https://example.org/bar", types: ["https://odta.io/voc/Inn", "https://schema.org/LodgingBusiness"] });
   const result = normalize(api, [...rejected, ...bar]);
   assert.equal(result.pois.length, 0);
   assert.deepEqual(result.sourceIds, [
@@ -182,7 +182,7 @@ test("Übersichts- und Detailabfrage trennen IDs, Geometrie und ausführliche Fe
   const inner = overview.match(/SELECT DISTINCT \?id WHERE \{([\s\S]*?)\} ORDER BY STR\(\?id\) LIMIT 200/)[1];
   assert.match(overview, /LIMIT 200/);
   assert.equal((overview.match(/LIMIT 200/g) || []).length, 1);
-  assert.match(inner, /schema:Restaurant schema:CafeOrCoffeeShop/);
+  assert.match(inner, /VALUES \?targetType \{ <https:\/\/schema\.org\/Restaurant> /);
   // Umkreis über Koordinatenfilter: Die DZT-Umkreissuche (dzt-geo-shapes) liefert bei
   // gleicher Abfrage schwankende Teilmengen (gemessen 2026-12-01).
   assert.doesNotMatch(overview, /geo_shape|dzt-geo-shapes|connectors\/elasticsearch/);

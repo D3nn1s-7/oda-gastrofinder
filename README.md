@@ -1,6 +1,6 @@
 # Gastrofinder – Genussatlas
 
-Der **Gastrofinder** erschließt Restaurants und Cafés aus dem DZT Knowledge Graph für kommunale und regionale Portale. Karte, Ergebnisliste, Katalog und Detailansicht beziehen sich auf ein vom Portalbetreiber festgelegtes Suchgebiet.
+Der **Gastrofinder** erschließt Restaurants, Cafés, Imbisse, Biergärten und Bars aus dem DZT Knowledge Graph für kommunale und regionale Portale. Karte, Ergebnisliste, Katalog und Detailansicht beziehen sich auf ein vom Portalbetreiber festgelegtes Suchgebiet.
 
 Die App ist für den [Open Data App Store](https://open-data-app-store.de/) und dessen [Open-Data-App-Spezifikation](https://open-data-apps.github.io/open-data-app-docs/open-data-app-spezifikation/) gemacht. Weitere Apps: [open-data-apps auf GitHub](https://github.com/open-data-apps).
 
@@ -11,7 +11,7 @@ Bürgerinnen, Bürger und Gäste können ohne besondere Datenkenntnisse nach Nam
 ## Funktionen
 
 - Fullscreen-Karte mit Leaflet, Marker-Clustering, Vorschaupopups und Kartensteuerung.
-- Einklappbares Cockpit mit Textsuche, Restaurant-/Café- und Küchenfiltern sowie Sortierung.
+- Einklappbares Cockpit mit Textsuche, Filtern nach Betriebsart (Restaurants, Cafés & Eis, Imbiss, Biergärten, Bars) und Küche sowie Sortierung. Betriebsarten ohne Betrieb im Suchgebiet werden ausgeblendet.
 - Katalog und mobile Umschaltung zwischen Karte und Ergebnisliste.
 - Detaildialog mit separat nachgeladenen Beschreibungen, Öffnungszeiten, Kontakten und Bildern.
 - Bildgalerie mit Tastaturbedienung; getrennte Datensatz- und Bildnachweise.
@@ -22,7 +22,7 @@ Bürgerinnen, Bürger und Gäste können ohne besondere Datenkenntnisse nach Nam
 
 ## Datenquelle und Grenzen
 
-Die Abfrage verwendet ausschließlich die exakten Typen `https://schema.org/Restaurant` und `https://schema.org/CafeOrCoffeeShop`. Der Bestand wird nicht anhand von Namensstichwörtern ermittelt.
+Die Abfrage verwendet ausschließlich exakte Gastronomie-Typen, nie Namensstichwörter: aus schema.org `Restaurant`, `Bistro`, `CafeOrCoffeeShop`, `IceCreamShop`, `FastFoodRestaurant`, `Biergarten`, `BarOrPub`; aus ODTA (`https://odta.io/voc/`) `FineDiningRestaurant`, `VegetarianRestaurant`, `Bistro`, `AlmOrHut`, `SnackBar`, `BeerGarden`, `WineBar`, `CocktailBar`. Die Liste steht in `gastroTypeCatalog()` (`app/app.js`). Bewusst nicht enthalten sind `schema:FoodEstablishment` (umfasst auch Hofläden, Märkte und Veranstaltungen) und `odta:Inn` (überwiegend Unterkünfte). Zählung am 01.12.2026: 24.054 Betriebe mit Restaurant- oder Café-Typ, rund 6.500 weitere über die ergänzten Typen.
 
 Die App wählt die Betriebe über ihre **Koordinaten im Suchgebiet** aus (Rechteck in der Abfrage, genauer Kreis in der App) und lädt sie automatisch in Seiten zu je 200 eindeutigen Quell-IDs, bis das Suchgebiet vollständig geladen ist. Nach fünf Seiten (1.000 Betrieben) endet das automatische Laden; weitere Seiten lassen sich über „Weitere Daten laden“ holen, und bis dahin beschreiben Filter, Zähler und Sortierung den geladenen Bestand. Die DZT-Umkreissuche (`dzt-geo-shapes`) wird nicht verwendet: Sie lieferte bei gleicher Abfrage schwankende Teilmengen (gemessen 01.12.2026, Berlin 25 km: 136, 5, 35 und 106 statt 136 Betriebe). Zeilen mit derselben Kennung (`@id`) werden zu einem Eintrag zusammengeführt. Die Angaben stammen von den Datenlieferanten und sind keine vollständige Liste aller Gastronomiebetriebe der Region. `assets/schema.json` dokumentiert das normalisierte Darstellungsmodell; die JSON-LD-Ansicht enthält die verwendeten RDF-Tripel und verknüpften Knoten.
 
@@ -126,7 +126,7 @@ Es gibt kein Tracking und keine GPS-Abfrage. Die Ortsauflösung erfolgt offline 
 
 ## Screenshots
 
-Die sechs Store-Bilder zeigen den Dokumentationsstand der App-Version **1.3.0**, aufgenommen am **2026-12-01** mit **gekennzeichneten synthetischen Testdaten** (keine realen DZT-Livedaten); sie sind kein Nachweis einer Live-Abnahme. Desktop und Mobile zeigen dieselben drei Motive; der separate 28-Pixel-Hinweisrand ist nicht Teil der App-Oberfläche.
+Die sechs Store-Bilder zeigen den Dokumentationsstand der App-Version **1.4.0**, aufgenommen am **2026-12-01** mit **gekennzeichneten synthetischen Testdaten** (keine realen DZT-Livedaten); sie sind kein Nachweis einer Live-Abnahme. Desktop und Mobile zeigen dieselben drei Motive; der separate 28-Pixel-Hinweisrand ist nicht Teil der App-Oberfläche.
 
 | Ansicht | Übersicht | Katalog | Detail |
 |---|---|---|---|
@@ -141,7 +141,7 @@ Historischer [Prüfnachweis zum Runtime-Stand 1.2.3](tests/evidence/release-read
 
 ## Lieferung und Projektstruktur
 
-- App-Version: **1.3.0** (Suchgebiet über Koordinatenfilter statt DZT-Umkreissuche, automatisches vollständiges Laden, Katalog ohne falschen Beschreibungshinweis; zuvor 1.2.18 Bildnachweise der Ergebnisliste unter dem Kartentext; zuvor 1.2.17 deutsche Namenssortierung; zuvor 1.2.16 alle Bilder der Quelle ohne Rechtefilter, eigene Illustrationen ohne Foto; zuvor 1.2.15 mobile Listenschaltflächen nicht mehr verdeckt, lesbare Öffnungszeiten; zuvor 1.2.14 Fehlerhinweise nach Fehlerklasse mit sichtbarem 429-Wartehinweis und bytegleicher `index.html` zur Vorlage; zuvor 1.2.13 Datenvertrag entfernt, 1.2.12 Datenschutztexte, 1.2.11 Datenvertrag flach, 1.2.10 präzisere Fehlertipps, 1.2.9 Standardfehleranzeige, 1.2.7 native Menüanimation und grüne Bedienzustände); ODAS-Paketformat **2**, Config-API **1**, Dienst `tourismus-odg`.
+- App-Version: **1.4.0** (weitere Gastronomie-Typen aus schema.org und ODTA mit Filtergruppen; zuvor 1.3.0 Suchgebiet über Koordinatenfilter statt DZT-Umkreissuche, automatisches vollständiges Laden, Katalog ohne falschen Beschreibungshinweis; zuvor 1.2.18 Bildnachweise der Ergebnisliste unter dem Kartentext; zuvor 1.2.17 deutsche Namenssortierung; zuvor 1.2.16 alle Bilder der Quelle ohne Rechtefilter, eigene Illustrationen ohne Foto; zuvor 1.2.15 mobile Listenschaltflächen nicht mehr verdeckt, lesbare Öffnungszeiten; zuvor 1.2.14 Fehlerhinweise nach Fehlerklasse mit sichtbarem 429-Wartehinweis und bytegleicher `index.html` zur Vorlage; zuvor 1.2.13 Datenvertrag entfernt, 1.2.12 Datenschutztexte, 1.2.11 Datenvertrag flach, 1.2.10 präzisere Fehlertipps, 1.2.9 Standardfehleranzeige, 1.2.7 native Menüanimation und grüne Bedienzustände); ODAS-Paketformat **2**, Config-API **1**, Dienst `tourismus-odg`.
 - `make zip` erzeugt jedes Mal ein **neues** `oda-gastrofinder.zip`, damit entfernte Dateien nicht im Archiv überleben.
 - Lieferumfang: `app/`, `assets/`, `app-package.json`, `CHANGELOG.md`, `LICENSE`.
 - `tests/`, `tools/`, `odas-config/` und Entwicklungsnachweise sind nicht Teil des ZIPs.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 - 2026-12-01
+- ENH: Weitere Gastronomie-Typen der Quelle, exakt nach Typ und ohne Stichwörter: aus ODTA gehobene Küche, vegetarisches Restaurant, Bistro, Hütte, Imbiss, Biergarten, Weinbar, Cocktailbar; aus schema.org Bistro, Eisdiele, Imbiss, Biergarten, Bar. Bisher fehlten Betriebe, die nur ihren Spezialtyp tragen (z. B. alle 339 `odta:FineDiningRestaurant`). Nicht aufgenommen: `schema:FoodEstablishment` und `odta:Inn` (überwiegend Unterkünfte).
+- ENH: Filter nach Betriebsart mit fünf Gruppen (Restaurants, Cafés & Eis, Imbiss, Biergärten, Bars); Gruppen ohne Betrieb im Suchgebiet werden ausgeblendet. Karten, Katalog und Details zeigen die genaue Betriebsart.
+- CHG: Kartenlegende „Essen & Trinken“ und „Café & Eis“; Details zeigen die Betriebsarten aus der Typliste statt einer Namensableitung.
+- DOC: Beschreibung, Kurzbeschreibung, README und Schema an die Typliste angepasst; Storebilder neu aufgenommen.
+- TEST: `tests/types.test.cjs` (Typliste, Gruppen, Zähler, Filterleiste, Marker).
+
 ## 1.3.0 - 2026-12-01
 - FIX: Suchgebiet über Koordinatenfilter statt über die DZT-Umkreissuche (`dzt-geo-shapes`). Die Umkreissuche lieferte bei gleicher Abfrage schwankende Teilmengen (gemessen 01.12.2026, Berlin 25 km: 136, 5, 35 und 106 statt 136 Betriebe); die App meldete solche Teilmengen als „vollständig“. Der genaue Kreis wird weiterhin in der App geprüft.
 - CHG: Das Suchgebiet wird automatisch vollständig geladen (Seiten zu je 200 Betrieben, höchstens fünf Seiten automatisch; größere Bestände bleiben über „Weitere Daten laden“ erreichbar). Sortierung nach Entfernung und Filter gelten damit für das ganze Suchgebiet.
