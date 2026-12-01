@@ -469,9 +469,14 @@ function gastroTypeGroups() {
   ];
 }
 
-function renderGastroTypeFilterButtons() {
+function renderGastroTypeFilterOptions(counts = null, totals = null, selected = "all") {
   return [{ key: "all", label: "Alle" }, ...gastroTypeGroups()]
-    .map((group) => `<button type="button" data-gf-filter="${group.key}" aria-pressed="${group.key === "all" ? "true" : "false"}">${escapeHtml(group.label)} <span data-gf-count="${group.key}">0</span></button>`)
+    .filter((group) => group.key === "all" || !totals || totals[group.key] || selected === group.key)
+    .map((group) => {
+      const countText = counts && counts[group.key] != null ? ` (${counts[group.key]})` : "";
+      const selAttr = group.key === selected ? " selected" : "";
+      return `<option value="${escapeHtml(group.key)}"${selAttr}>${escapeHtml(`${group.label}${countText}`)}</option>`;
+    })
     .join("");
 }
 
@@ -1267,6 +1272,7 @@ function restoreGastroDetailFocus(root, state, id = null) {
 
 async function selectGastroPoi(state, id, notify = () => {}) {
   if (!state || !state.byId.has(id) || !state.runtime || !state.runtime.active) return;
+  clearGastroFilterNotice(state);
   if (!state.details.has(id) && state.detail.retryAt > Date.now()) {
     state.selectedId = id;
     state.detail.busy = false;
@@ -2073,8 +2079,7 @@ function renderGastroShell(root, state) {
         <label class="gf-visually-hidden" for="gf-${uid}-search">Name, Ort oder Küche suchen</label>
         <div class="gf-search">${gastroIcon("search")}<input id="gf-${uid}-search" data-gf-search type="search" placeholder="Name, Ort oder Küche suchen" autocomplete="off"></div>
       </div>
-      <div class="gf-filter-buttons" role="group" aria-label="Betriebstyp">${renderGastroTypeFilterButtons()}</div>
-      <div class="gf-selects"><label for="gf-${uid}-cuisine">Küche</label><select id="gf-${uid}-cuisine" data-gf-cuisine><option value="all">Alle Küchen</option><option value="missing">Nicht angegeben</option></select><label for="gf-${uid}-sort">Sortierung</label><select id="gf-${uid}-sort" data-gf-sort><option value="distance">Entfernung</option><option value="name">Name</option></select></div>
+      <div class="gf-selects"><label for="gf-${uid}-type">Typ</label><select id="gf-${uid}-type" data-gf-type>${renderGastroTypeFilterOptions()}</select><label for="gf-${uid}-cuisine">Küche</label><select id="gf-${uid}-cuisine" data-gf-cuisine><option value="all">Alle Küchen</option><option value="missing">Nicht angegeben</option></select><label for="gf-${uid}-sort">Sortierung</label><select id="gf-${uid}-sort" data-gf-sort><option value="distance">Entfernung</option><option value="name">Name</option></select></div>
       <div class="gf-results-head"><div><p class="gf-eyebrow">Gut essen. Nah entdecken.</p><h1 id="gf-${uid}-results-heading" data-gf="results-heading" tabindex="-1">Ergebnisse im Suchgebiet</h1></div><span class="gf-count" data-gf="count">0 Orte</span></div>
       <div class="gf-results-scroll" data-gf="results-scroll"><div class="gf-results-list" data-gf="results-list" data-gf-results-list></div></div>
       <div class="gf-results-footer"><span data-gf="visible-count">0 von 0 Orten</span><button type="button" class="gf-button gf-button-secondary" data-gf-show-more data-gf-control="show-more">Mehr anzeigen</button><button type="button" class="gf-button gf-button-primary" data-gf-load-next data-gf-control="load-next">Weitere Daten laden</button></div>
@@ -2160,6 +2165,10 @@ function describeGastroSourceError(error) {
   return "Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.";
 }
 
+function clearGastroFilterNotice(state) {
+  if (state && state.runtime) state.runtime.filterNotice = "";
+}
+
 function updateGastroStatus(root, state, view) {
   if (!root || typeof root.querySelector !== "function") return;
   const status = root.querySelector('[data-gf="status"]');
@@ -2170,6 +2179,8 @@ function updateGastroStatus(root, state, view) {
     status.textContent = "Weitere Daten werden geladen …";
   } else if (state.page.done && !state.byId.size) {
     status.textContent = "Keine Daten gefunden.";
+  } else if (state.runtime && state.runtime.filterNotice) {
+    status.textContent = state.runtime.filterNotice;
   } else {
     status.textContent = `${state.byId.size} Orte geladen · ${view.partial ? "Nachladen möglich" : "geladener Bestand vollständig"}`;
   }
@@ -2234,12 +2245,10 @@ function updateGastroView(root, state) {
     const limit = state.view === "catalog" ? state.visible.catalog : state.visible.list;
     visibleCount.textContent = `${Math.min(limit, view.pois.length)} von ${view.pois.length} Orten`;
   }
-  for (const type of ["all", ...gastroTypeGroups().map((group) => group.key)]) {
-    const counter = root.querySelector(`[data-gf-count="${type}"]`);
-    if (counter) counter.textContent = view.counts[type];
-    // Gruppen ohne Betrieb im geladenen Bestand ausblenden; eine aktive Auswahl bleibt sichtbar.
-    const button = root.querySelector(`[data-gf-filter="${type}"]`);
-    if (button) button.hidden = type !== "all" && !view.totals[type] && state.filters.type !== type;
+  const typeSelect = root.querySelector('[data-gf-type]');
+  if (typeSelect) {
+    typeSelect.innerHTML = renderGastroTypeFilterOptions(view.counts, view.totals, state.filters.type);
+    typeSelect.value = state.filters.type;
   }
   const cuisine = root.querySelector('[data-gf-cuisine]');
   if (cuisine && view.cuisineOptions) {
@@ -2267,9 +2276,6 @@ function updateGastroView(root, state) {
     more.hidden = view.pois.length <= limit;
   }
   if (typeof root.querySelectorAll === "function") {
-    for (const button of root.querySelectorAll("[data-gf-filter]")) {
-      button.setAttribute("aria-pressed", button.getAttribute("data-gf-filter") === state.filters.type ? "true" : "false");
-    }
     for (const button of root.querySelectorAll("[data-gf-view]")) {
       button.setAttribute("aria-pressed", button.getAttribute("data-gf-view") === state.view ? "true" : "false");
     }
@@ -2372,6 +2378,7 @@ function focusPoiOnMap(state, poiId) {
       state.setCockpitState(false);
     }
     state.selectedId = id;
+    clearGastroFilterNotice(state);
     if (state.runtime.root) updateGastroView(state.runtime.root, state);
     const marker = state.runtime.markerById ? state.runtime.markerById.get(id) : null;
     if (marker && state.runtime.markerLayer && typeof state.runtime.markerLayer.zoomToShowLayer === "function") {
@@ -2405,7 +2412,10 @@ function openDetailModal(state, poiId, shouldLoadDetails = true, showModal = tru
     });
     return;
   }
-  if (state.runtime) state.selectedId = poi.id;
+  if (state.runtime) {
+    state.selectedId = poi.id;
+    clearGastroFilterNotice(state);
+  }
 
   const uid = state.runtime ? state.runtime.uid : (state.uid || "gf");
   let modalEl = typeof document !== "undefined" && document.getElementById
@@ -2955,7 +2965,9 @@ function applyGastroFilterChange(state, root, changes) {
   if (state.selectedId && !view.pois.some((poi) => poi.id === state.selectedId)) {
     closeGastroGallery(root, state);
     closeGastroDetails(state, root);
-    state.runtime.filterNotice = "Die Auswahl liegt nicht mehr im aktuellen Filter.";
+    if (state.runtime) state.runtime.filterNotice = "Die Auswahl liegt nicht mehr im aktuellen Filter.";
+  } else {
+    clearGastroFilterNotice(state);
   }
   updateGastroView(root, state);
 }
@@ -3018,6 +3030,8 @@ function bindGastroShellEvents(root, state) {
       }, 250);
     }, state);
   }
+  const typeFilter = root.querySelector('[data-gf-type]');
+  if (typeFilter) addGastroListener(typeFilter, "change", () => applyGastroFilterChange(state, root, { type: typeFilter.value || "all" }), state);
   const cuisine = root.querySelector('[data-gf-cuisine]');
   if (cuisine) addGastroListener(cuisine, "change", () => applyGastroFilterChange(state, root, { cuisine: cuisine.value }), state);
   const sort = root.querySelector('[data-gf-sort]');
@@ -3127,9 +3141,6 @@ function bindGastroShellEvents(root, state) {
         }
       }
     }, state);
-  }
-  for (const button of root.querySelectorAll("[data-gf-filter]")) {
-    addGastroListener(button, "click", () => applyGastroFilterChange(state, root, { type: button.getAttribute("data-gf-filter") || "all" }), state);
   }
   for (const button of root.querySelectorAll("[data-gf-view]")) {
     addGastroListener(button, "click", () => setGastroView(root, state, button.getAttribute("data-gf-view")), state);

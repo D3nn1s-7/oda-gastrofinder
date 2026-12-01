@@ -167,6 +167,21 @@ test("Statusleiste (.gf-status) ist bei Fehlermeldungen auf Desktop, Tablet und 
         const overlaps = !(m.statusBox.right <= n.left || m.statusBox.left >= n.right || m.statusBox.bottom <= n.top || m.statusBox.top >= n.bottom);
         assert.equal(overlaps, false, `Statusleiste bei ${width}px überlappt Nachbarelement (${JSON.stringify({ status: m.statusBox, n })})`);
       }
+      if (!isMobile) {
+        const align = await page.evaluate(() => {
+          const st = document.querySelector('[data-gf="status"]')?.getBoundingClientRect();
+          const lg = document.querySelector(".gf-legend")?.getBoundingClientRect();
+          const cp = document.querySelector(".gf-cockpit")?.getBoundingClientRect();
+          return {
+            statusCenter: st ? st.left + st.width / 2 : 0,
+            legendCenter: lg ? lg.left + lg.width / 2 : 0,
+            cockpitTop: cp ? cp.top : 0,
+            cockpitBottomGap: cp ? innerHeight - cp.bottom : 999,
+          };
+        });
+        assert.ok(Math.abs(align.cockpitBottomGap - align.cockpitTop) <= 4, `Cockpit vertikal asymmetrisch (top=${align.cockpitTop}, bottom=${align.cockpitBottomGap})`);
+        assert.ok(Math.abs(align.statusCenter - align.legendCenter) <= 12, `Statusleiste nicht zur Kartenlegende zentriert (${align.statusCenter} vs ${align.legendCenter})`);
+      }
     }
   } finally {
     await browser.close();
@@ -333,6 +348,28 @@ test("Listen-Distanz unbeschnitten, Touch-Targets >=44px, Kontraste >=4.5:1 und 
     assert.equal(qrCheck.hasGlobalId, false, `Globale #gf-qr-modal ID darf nicht existieren (${qrCheck.id})`);
     assert.notEqual(qrCheck.bg, "rgb(254, 242, 242)", "QR-Icon darf keinen roten Hintergrund mehr haben");
     assert.notEqual(qrCheck.color, "rgb(185, 28, 28)", "QR-Icon darf keine rote Vordergrundfarbe mehr haben");
+    await page.locator('.gf-qr-modal [data-bs-dismiss="modal"]').first().click();
+    await page.waitForFunction(() => !document.querySelector(".gf-qr-modal.show"), null, { timeout: 5000 });
+
+    // Cluster-Kontrast >= 4.5:1 und filterNotice bei weggefilterter Auswahl
+    const clusterContrast = await page.evaluate(() => {
+      const parse = (css) => (css.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => {
+        const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const cluster = document.querySelector(".marker-cluster div");
+      if (!cluster) return null;
+      const l1 = lum(parse(getComputedStyle(cluster).color));
+      const l2 = lum(parse(getComputedStyle(cluster).backgroundColor));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    });
+    assert.ok(clusterContrast !== null && clusterContrast >= 4.5, `Cluster-Kontrast zu niedrig: ${clusterContrast}`);
+
+    await page.locator('[data-gf-card]').first().click();
+    await page.locator('[data-gf-type]').selectOption("restaurant");
+    const filterNoticeText = await page.locator('[data-gf="status"]').textContent();
+    assert.match(filterNoticeText, /Auswahl liegt nicht mehr im aktuellen Filter/);
   } finally {
     await browser.close();
   }

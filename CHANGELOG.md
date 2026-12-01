@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1 - 2026-12-01
+- FIX: `state.runtime.filterNotice` wird in der Statusleiste angezeigt, sobald ein Filterwechsel die aktuelle Auswahl entfernt (und bei neuer Auswahl oder passendem Filter zurückgesetzt).
+- FIX: Kartencluster (`.marker-cluster-* div`) nutzen dunkle Schrift (`var(--gf-forest-dark)`) auf `--gf-gold` mit ≥ 4,5:1 Kontrast.
+- FIX: Desktop- und Tablet-Layout symmetrisch ausgerichtet: Seitenleiste reicht bündig von `top` bis `bottom` (`18 px` bzw. `14 px` auf Tablet), Kopfbanner, Statusleiste und Kartenlegende zentrieren sich über der freien Kartenfläche, und das `.gf-selects`-Filterraster verteilt „Küche“ und „Sortierung“ gleichmäßig.
+- FIX: Betriebsarten-Filter (`Alle`, `Restaurants`, `Cafés & Eis`, `Imbiss`, `Biergärten`, `Bars` mit Zählern) ist jetzt ein kompaktes `<select data-gf-type>`-Dropdown im Filter-Raster statt zweier Pillen-Zeilen, sodass deutlich mehr vertikaler Platz für die Ergebnisliste entsteht.
+- DOC: Storebilder auf Stand `1.5.1` aktualisiert.
+
 ## 1.5.0 - 2026-12-01
 - CHG: Entscheidung 1A: Alle DZT-Gastronomiebetriebe werden unabhängig von ihrer Datensatzlizenz übernommen; direkte `sdLicense`-IRIs/`xsd:anyURI`-Literale, verschachtelte `schema:license`-Angaben (inkl. Public Domain Mark / DL-DE / nicht-CC) sowie vorhandene Quellenattributionen werden ohne Ausschluss ausgewiesen.
 - FIX: `buildDetailQuery()` fragt jetzt alle 15 Betriebsarten aus `gastroTypeCatalog()` ab statt nur `schema:Restaurant` und `schema:CafeOrCoffeeShop`.

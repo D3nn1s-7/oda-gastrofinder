@@ -126,7 +126,7 @@ Es gibt kein Tracking und keine GPS-Abfrage. Die Ortsauflösung erfolgt offline 
 
 ## Screenshots
 
-Die sechs Store-Bilder zeigen den Dokumentationsstand der App-Version **1.5.0**, aufgenommen am **2026-12-01** mit **gekennzeichneten synthetischen Testdaten** (keine realen DZT-Livedaten); sie sind kein Nachweis einer Live-Abnahme. Desktop und Mobile zeigen dieselben drei Motive; der separate 28-Pixel-Hinweisrand ist nicht Teil der App-Oberfläche.
+Die sechs Store-Bilder zeigen den Dokumentationsstand der App-Version **1.5.1**, aufgenommen am **2026-12-01** mit **gekennzeichneten synthetischen Testdaten** (keine realen DZT-Livedaten); sie sind kein Nachweis einer Live-Abnahme. Desktop und Mobile zeigen dieselben drei Motive; der separate 28-Pixel-Hinweisrand ist nicht Teil der App-Oberfläche.
 
 | Ansicht | Übersicht | Katalog | Detail |
 |---|---|---|---|
@@ -141,7 +141,7 @@ Historischer [Prüfnachweis zum Runtime-Stand 1.2.3](tests/evidence/release-read
 
 ## Lieferung und Projektstruktur
 
-- App-Version: **1.5.0** (alle DZT-Betriebe unabhängig von Datensatzlizenz mit direkter `sdLicense`/Attribution, Detailabruf für alle 15 Typen, sicheres Markdown/Entitäten, deutsche Küchenpräferenz, erweiterte Suche mit Typen/Akzentfaltung/Mehrwort, sichtbare Statusleiste, Tablet-Layout ohne Überlappung, Katalog-Paginierung + Escape/Tab-Fokusfalle, Popup-Ort, Sucherhalt über Navigation, SVG statt Emojis, unbeschnittene Listendistanz, ≥44px-Touch-Ziele, ≥4,5:1-Kontraste, grüner QR-Header; zuvor 1.4.1 mobile Kopfzeile/Etiketten, 1.4.0 weitere Gastronomie-Typen, 1.3.0 Koordinatenfilter/automatisches Laden, 1.2.x Basisausbau); ODAS-Paketformat **2**, Config-API **1**, Dienst `tourismus-odg`.
+- App-Version: **1.5.1** (`Typ`-Dropdown statt Mehrzeilen-Filterpillen für mehr Listenplatz, symmetrische Sidebar + über der freien Kartenfläche zentrierte Statusleiste/Legende, `filterNotice`-Statushinweis bei weggefilterter Auswahl, Cluster-Kontrast ≥ 4,5:1; zuvor **1.5.0** alle DZT-Betriebe unabhängig von Datensatzlizenz mit direkter `sdLicense`/Attribution, Detailabruf für alle 15 Typen, sicheres Markdown/Entitäten, deutsche Küchenpräferenz, erweiterte Suche mit Typen/Akzentfaltung/Mehrwort, sichtbare Statusleiste, Tablet-Layout ohne Überlappung, Katalog-Paginierung + Escape/Tab-Fokusfalle, Popup-Ort, Sucherhalt über Navigation, SVG statt Emojis, unbeschnittene Listendistanz, ≥44px-Touch-Ziele, ≥4,5:1-Kontraste, grüner QR-Header; zuvor 1.4.1 mobile Kopfzeile/Etiketten, 1.4.0 weitere Gastronomie-Typen, 1.3.0 Koordinatenfilter/automatisches Laden, 1.2.x Basisausbau); ODAS-Paketformat **2**, Config-API **1**, Dienst `tourismus-odg`.
 - `make zip` erzeugt jedes Mal ein **neues** `oda-gastrofinder.zip`, damit entfernte Dateien nicht im Archiv überleben.
 - Lieferumfang: `app/`, `assets/`, `app-package.json`, `CHANGELOG.md`, `LICENSE`.
 - `tests/`, `tools/`, `odas-config/` und Entwicklungsnachweise sind nicht Teil des ZIPs.

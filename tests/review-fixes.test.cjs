@@ -233,3 +233,61 @@ test("renderGastroCatalog zeigt bei mehr als 24 Treffern Zähler und Mehr-anzeig
   assert.match(html, /data-gf-catalog-show-more/);
   assert.match(html, /Mehr anzeigen/);
 });
+
+test("filterNotice erscheint in updateGastroStatus wenn aktive Auswahl herausgefiltert wird", () => {
+  const app = loadApp();
+  const state = app.createGastroState("https://proxy.opendatagermany.io/api/ts/v1/kg/sparql", { ort: "Berlin", lat: 52.52, lng: 13.405, radiusKm: 25 });
+  state.byId.set("https://example.org/cafe", {
+    id: "https://example.org/cafe",
+    name: "Café Eins",
+    types: ["https://schema.org/CafeOrCoffeeShop"],
+    lat: 52.52,
+    lng: 13.405,
+    distanceKm: 0.1,
+    cuisines: [],
+    images: [],
+  });
+  state.byId.set("https://example.org/rest", {
+    id: "https://example.org/rest",
+    name: "Restaurant Zwei",
+    types: ["https://schema.org/Restaurant"],
+    lat: 52.521,
+    lng: 13.405,
+    distanceKm: 0.2,
+    cuisines: [],
+    images: [],
+  });
+  state.page.done = true;
+  state.selectedId = "https://example.org/cafe";
+
+  const statusEl = { textContent: "" };
+  const fakeRoot = {
+    querySelector: (selector) => (selector === '[data-gf="status"]' ? statusEl : null),
+    querySelectorAll: () => [],
+  };
+
+  app.applyGastroFilterChange(state, fakeRoot, { type: "restaurant" });
+  assert.equal(state.selectedId, null);
+  assert.match(statusEl.textContent, /Auswahl liegt nicht mehr im aktuellen Filter/);
+
+  app.applyGastroFilterChange(state, fakeRoot, { type: "all" });
+  assert.doesNotMatch(statusEl.textContent, /Auswahl liegt nicht mehr im aktuellen Filter/);
+});
+
+test("Betriebsart-Filter ist ein kompaktes Dropdown (data-gf-type) ohne Mehrzeilen-Pillen", () => {
+  const app = loadApp();
+  const fakeRoot = { innerHTML: "", classList: { add() {} } };
+  app.renderGastroShell(fakeRoot, { config: {}, runtime: { uid: "t-drop" } });
+  assert.match(fakeRoot.innerHTML, /<select[^>]+data-gf-type/);
+  assert.doesNotMatch(fakeRoot.innerHTML, /gf-filter-buttons/);
+
+  const options = app.renderGastroTypeFilterOptions(
+    { all: 10, restaurant: 6, cafe: 4, snack: 0, beergarden: 0, bar: 0 },
+    { all: 10, restaurant: 6, cafe: 4, snack: 0, beergarden: 0, bar: 0 },
+    "all",
+  );
+  assert.match(options, /value="all"[^>]*selected[^>]*>Alle \(10\)</);
+  assert.match(options, /value="restaurant"[^>]*>Restaurants \(6\)</);
+  assert.match(options, /value="cafe"[^>]*>Cafés &amp; Eis \(4\)</);
+  assert.doesNotMatch(options, /value="snack"/);
+});

@@ -63,7 +63,7 @@ for (const [width, height] of [[390, 844], [360, 740], [320, 700]]) {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {})));
       });
-      const rows = await page.evaluate(() => ["[data-gf-cuisine]", "[data-gf-sort]"].map((selector) => {
+      const rows = await page.evaluate(() => ["[data-gf-type]", "[data-gf-cuisine]", "[data-gf-sort]"].map((selector) => {
         const select = document.querySelector(selector);
         const label = document.querySelector(`label[for="${select.id}"]`);
         const s = select.getBoundingClientRect();

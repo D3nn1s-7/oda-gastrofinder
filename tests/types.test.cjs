@@ -67,11 +67,12 @@ test("Filtergruppen zählen je Gruppe; Gesamtzahlen bleiben vom Textfilter unabh
   assert.equal(view.totals.restaurant, 1);
 });
 
-test("die Filterleiste bietet alle Gruppen an", () => {
+test("das Betriebsart-Dropdown bietet alle Gruppen an", () => {
   const api = loadApp();
-  const markup = api.renderGastroTypeFilterButtons();
+  const markup = api.renderGastroTypeFilterOptions();
   for (const [key, label] of [["all", "Alle"], ["restaurant", "Restaurants"], ["cafe", "Cafés &amp; Eis"], ["snack", "Imbiss"], ["beergarden", "Biergärten"], ["bar", "Bars"]]) {
-    assert.match(markup, new RegExp(`data-gf-filter="${key}" aria-pressed="${key === "all" ? "true" : "false"}">${label} <span data-gf-count="${key}">0</span>`));
+    const sel = key === "all" ? " selected" : "";
+    assert.match(markup, new RegExp(`<option value="${key}"${sel}>${label}</option>`));
   }
 });
 
