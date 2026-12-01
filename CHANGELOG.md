@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2 - 2026-12-01
+- FIX: Kopfbanner (`.gf-brandbar`), Statusleiste (`.gf-status`) und Kartenlegende (`.gf-legend`) sind auf Desktop (`>= 1024 px`) immer mittig (`50 %`) zentriert — nicht nur bei eingeklappter Seitenleiste (`768–1023 px` behält den kollisionsfreien Versatz bei offener Seitenleiste).
+- FIX: Die Überschrift „Ergebnisse im Suchgebiet“ (`.gf-results-head h1`) bleibt über alle geprüften Breiten (Desktop, Tablet, Mobil) in einer Zeile statt zweizeilig umzubrechen.
+- DOC/TEST: Browser-Regressionstests für zentrierte Overlays (`1440`/`1280`/`1024 px`) und einzeilige Listenüberschrift (`1440` bis `320 px`) ergänzt; Storebilder auf Stand `1.5.2` aktualisiert.
+
 ## 1.5.1 - 2026-12-01
 - FIX: `state.runtime.filterNotice` wird in der Statusleiste angezeigt, sobald ein Filterwechsel die aktuelle Auswahl entfernt (und bei neuer Auswahl oder passendem Filter zurückgesetzt).
 - FIX: Kartencluster (`.marker-cluster-* div`) nutzen dunkle Schrift (`var(--gf-forest-dark)`) auf `--gf-gold` mit ≥ 4,5:1 Kontrast.

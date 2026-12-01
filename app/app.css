@@ -196,23 +196,19 @@ body.gf-app-fullscreen #main-content {
 .gf-root {
   --gf-edge: 18px;
   --gf-cockpit-w: clamp(20rem, 28vw, 26rem);
-  --gf-map-center: calc(50vw + (var(--gf-edge) + var(--gf-cockpit-w)) / 2);
-}
-
-.gf-root.gf-cockpit-collapsed {
-  --gf-map-center: 50vw;
+  --gf-overlay-clear-w: calc(100vw - 2 * (var(--gf-edge) + var(--gf-cockpit-w) + .75rem));
 }
 
 .gf-brandbar {
   position: absolute;
   top: var(--gf-edge);
-  left: min(var(--gf-map-center), calc(100vw - 445px));
+  left: 50%;
   z-index: 1000;
   display: flex;
   align-items: center;
   gap: .75rem;
   min-width: 15rem;
-  max-width: min(32rem, calc(100vw - var(--gf-cockpit-w) - 22rem));
+  max-width: min(32rem, var(--gf-overlay-clear-w), calc(100vw - 38rem));
   padding: .55rem 1.15rem .6rem;
   overflow: hidden;
   background: var(--gf-surface-glass);
@@ -505,6 +501,11 @@ body.gf-app-fullscreen #main-content {
   padding: .85rem .9rem .55rem;
 }
 
+.gf-results-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
 .gf-eyebrow {
   margin-bottom: .22rem;
   color: var(--gf-forest);
@@ -515,11 +516,12 @@ body.gf-app-fullscreen #main-content {
 }
 
 .gf-results-head h1 {
-  max-width: 14rem;
+  max-width: none;
   margin-bottom: 0;
   color: var(--gf-forest-dark);
-  font-size: 1.35rem;
-  line-height: 1.08;
+  font-size: clamp(1rem, 1.2vw, 1.14rem);
+  line-height: 1.12;
+  white-space: nowrap;
 }
 
 .gf-count {
@@ -868,11 +870,11 @@ body.gf-app-fullscreen #main-content {
 .gf-status {
   position: absolute;
   bottom: calc(var(--gf-edge) + 2.75rem);
-  left: var(--gf-map-center);
+  left: 50%;
   transform: translateX(-50%);
   z-index: 985;
   width: max-content;
-  max-width: min(32rem, calc(100vw - var(--gf-cockpit-w) - 7.5rem));
+  max-width: min(32rem, var(--gf-overlay-clear-w));
   margin: 0;
   padding: .42rem .85rem;
   color: var(--gf-ink);
@@ -905,7 +907,7 @@ body.gf-app-fullscreen #main-content {
 
 .gf-legend {
   position: absolute;
-  left: var(--gf-map-center);
+  left: 50%;
   bottom: var(--gf-edge);
   transform: translateX(-50%);
   z-index: 500;
@@ -914,7 +916,7 @@ body.gf-app-fullscreen #main-content {
   justify-content: center;
   gap: .75rem;
   flex-wrap: wrap;
-  max-width: min(34rem, calc(100vw - var(--gf-cockpit-w) - 7.5rem));
+  max-width: min(34rem, var(--gf-overlay-clear-w));
   padding: .42rem .85rem;
   color: var(--gf-ink);
   background: var(--gf-surface-glass);
@@ -1500,7 +1502,7 @@ body.gf-app-fullscreen #main-content {
   }
 
   .gf-brandbar {
-    max-width: min(28rem, calc(100vw - var(--gf-cockpit-w) - 21rem));
+    max-width: min(28rem, var(--gf-overlay-clear-w), calc(100vw - 36rem));
   }
 
   .gf-selects {
@@ -1641,8 +1643,8 @@ body.gf-app-fullscreen #main-content {
   }
 
   .gf-results-head h1 {
-    max-width: 12rem;
-    font-size: 1.35rem;
+    max-width: none;
+    font-size: clamp(.95rem, 4.4vw, 1.15rem);
   }
 
   .gf-results-scroll {
@@ -1764,7 +1766,6 @@ body.gf-app-fullscreen #main-content {
   .gf-root {
     --gf-edge: 14px;
     --gf-cockpit-w: 18.5rem;
-    --gf-map-center: calc(14px + 18.5rem + (100vw - 14px - 18.5rem - 72px) / 2);
   }
 
   .gf-cockpit {
@@ -1772,6 +1773,15 @@ body.gf-app-fullscreen #main-content {
     bottom: 14px;
     left: 14px;
     width: 18.5rem;
+  }
+
+  .gf-results-head {
+    gap: .45rem;
+    padding: .8rem .85rem .5rem;
+  }
+
+  .gf-results-head h1 {
+    font-size: .95rem;
   }
 
   .gf-floating-actions {
@@ -1794,11 +1804,9 @@ body.gf-app-fullscreen #main-content {
 
   .gf-brandbar {
     top: 14px;
-    left: calc(14px + 18.5rem + 12px);
     min-width: 0;
-    max-width: calc(100vw - 18.5rem - 268px);
+    max-width: min(30rem, var(--gf-overlay-clear-w), calc(100vw - 26rem));
     padding: .48rem .75rem;
-    transform: none;
   }
 
   .gf-brandbar strong {
@@ -1810,6 +1818,37 @@ body.gf-app-fullscreen #main-content {
     font-size: .63rem;
   }
 
+  .gf-legend {
+    bottom: 14px;
+    max-width: min(34rem, var(--gf-overlay-clear-w));
+  }
+
+  .gf-status {
+    bottom: calc(14px + 2.75rem);
+    max-width: min(32rem, var(--gf-overlay-clear-w));
+  }
+
+  .gf-cockpit-collapsed .gf-brandbar {
+    max-width: min(34rem, calc(100vw - 18rem));
+  }
+
+  .gf-cockpit-collapsed .gf-legend,
+  .gf-cockpit-collapsed .gf-status {
+    max-width: min(34rem, calc(100vw - 9rem));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .gf-root {
+    --gf-map-center: calc(14px + 18.5rem + (100vw - 14px - 18.5rem - 72px) / 2);
+  }
+
+  .gf-brandbar {
+    left: calc(14px + 18.5rem + 12px);
+    max-width: calc(100vw - 18.5rem - 268px);
+    transform: none;
+  }
+
   .gf-cockpit-collapsed .gf-brandbar {
     left: 14px;
     max-width: calc(100vw - 248px);
@@ -1817,7 +1856,6 @@ body.gf-app-fullscreen #main-content {
 
   .gf-legend {
     left: var(--gf-map-center);
-    bottom: 14px;
     max-width: calc(100vw - 18.5rem - 104px);
   }
 

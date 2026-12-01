@@ -374,3 +374,128 @@ test("Listen-Distanz unbeschnitten, Touch-Targets >=44px, Kontraste >=4.5:1 und 
     await browser.close();
   }
 });
+
+function nearbyFixturesDzt(count = 120) {
+  return async (route, query) => {
+    const firstPage = !/FILTER\(STR\(\?id\) >/.test(query);
+    const bindings = [];
+    if (firstPage) {
+      for (let index = 0; index < count; index += 1) {
+        const num = String(index + 1).padStart(4, "0");
+        bindings.push(...fixtures.makeGastroRows({
+          id: `https://example.org/gastro/${num}`,
+          name: `Betrieb ${index + 1}`,
+          types: ["https://schema.org/Restaurant"],
+          lat: 52.52 + ((index % 12) * 0.001),
+          lng: 13.405 + (Math.floor(index / 12) * 0.001),
+          address: { locality: "Berlin" },
+        }));
+      }
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/sparql-results+json",
+      body: JSON.stringify({ results: { bindings } }),
+    });
+  };
+}
+
+for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]]) {
+  test(`Desktop ${width}px: Brandbar, Statusleiste und Legende bleiben bei offener und eingeklappter Sidebar mittig`, async () => {
+    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    try {
+      const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 })).newPage();
+      await serveApp(page, nearbyFixturesDzt(83));
+      await page.goto(`${ORIGIN}/app/#startseite`);
+      const state = "document.querySelector('#main-content').gastroState";
+      await page.waitForFunction(`${state}&&${state}.page.done&&!${state}.page.busy`, null, { timeout: 30000 });
+      await page.evaluate(() => document.fonts.ready);
+
+      const measure = () => page.evaluate(() => {
+        const box = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, center: r.left + r.width / 2 } : null;
+        };
+        return {
+          viewportCenter: innerWidth / 2,
+          collapsed: Boolean(document.querySelector(".gf-cockpit-collapsed")),
+          brandbar: box(".gf-brandbar"),
+          status: box('[data-gf="status"]'),
+          legend: box(".gf-legend"),
+          cockpit: box(".gf-cockpit"),
+          actions: box(".gf-floating-actions"),
+          zoom: box(".leaflet-control-zoom"),
+          home: box(".gf-home-control-bar"),
+        };
+      });
+
+      const overlaps = (a, b) => a && b && !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+      const open = await measure();
+      assert.equal(open.collapsed, false);
+      for (const [label, el] of [["Brandbar", open.brandbar], ["Statusleiste", open.status], ["Legende", open.legend]]) {
+        assert.ok(el, `${label} muss bei ${width}px sichtbar sein`);
+        assert.ok(Math.abs(el.center - open.viewportCenter) <= 6, `${label} bei ${width}px mit offener Sidebar nicht mittig (center=${el.center}, 50vw=${open.viewportCenter})`);
+      }
+      assert.equal(overlaps(open.brandbar, open.cockpit), false, `Brandbar überlappt Cockpit bei ${width}px`);
+      assert.equal(overlaps(open.brandbar, open.actions), false, `Brandbar überlappt Actions bei ${width}px`);
+      assert.equal(overlaps(open.status, open.cockpit), false, `Statusleiste überlappt Cockpit bei ${width}px`);
+      assert.equal(overlaps(open.legend, open.cockpit), false, `Legende überlappt Cockpit bei ${width}px`);
+      assert.equal(overlaps(open.legend, open.zoom) || overlaps(open.legend, open.home), false, `Legende überlappt Zoom/Home bei ${width}px`);
+
+      await page.locator("[data-gf-cockpit-toggle]").click();
+      await page.waitForFunction(() => Boolean(document.querySelector(".gf-cockpit-collapsed")));
+      const closed = await measure();
+      for (const [label, el] of [["Brandbar", closed.brandbar], ["Statusleiste", closed.status], ["Legende", closed.legend]]) {
+        assert.ok(Math.abs(el.center - closed.viewportCenter) <= 6, `${label} bei ${width}px eingeklappt nicht mittig (center=${el.center}, 50vw=${closed.viewportCenter})`);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+for (const [width, height, mobile] of [[1440, 900, false], [1280, 800, false], [1024, 768, false], [768, 1024, false], [390, 844, true], [320, 700, true]]) {
+  test(`Sidebar-Überschrift "${width}px": "Ergebnisse im Suchgebiet" steht in einer Zeile`, async () => {
+    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    try {
+      const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile, deviceScaleFactor: 1 })).newPage();
+      await serveApp(page, nearbyFixturesDzt(120));
+      await page.goto(`${ORIGIN}/app/#startseite`);
+      const state = "document.querySelector('#main-content').gastroState";
+      await page.waitForFunction(`${state}&&${state}.page.done&&!${state}.page.busy`, null, { timeout: 30000 });
+      await page.evaluate(() => document.fonts.ready);
+      if (mobile) {
+        await page.locator("[data-gf-bottom-switcher]").tap();
+        await page.waitForFunction(`${state}.runtime.mobileView==='list'`);
+        await page.evaluate(async () => {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {})));
+        });
+      }
+
+      const geom = await page.evaluate(() => {
+        const heading = document.querySelector('[data-gf="results-heading"]');
+        const count = document.querySelector('[data-gf="count"]');
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const lineRects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
+        const hBox = heading.getBoundingClientRect();
+        const cBox = count.getBoundingClientRect();
+        return {
+          lines: lineRects.length,
+          heading: { left: hBox.left, right: hBox.right, top: hBox.top, bottom: hBox.bottom, scrollWidth: heading.scrollWidth, clientWidth: heading.clientWidth },
+          count: { left: cBox.left, right: cBox.right, top: cBox.top, bottom: cBox.bottom },
+          cockpit: document.querySelector(".gf-cockpit").getBoundingClientRect().toJSON(),
+        };
+      });
+
+      assert.equal(geom.lines, 1, `"Ergebnisse im Suchgebiet" bricht bei ${width}px in ${geom.lines} Zeilen um`);
+      assert.ok(geom.heading.right <= geom.count.left + 1, `Überschrift bei ${width}px berührt Zähler (${geom.heading.right} > ${geom.count.left})`);
+      assert.ok(geom.count.right <= geom.cockpit.right, `Zähler bei ${width}px ragt über Cockpit hinaus (${geom.count.right} > ${geom.cockpit.right})`);
+    } finally {
+      await browser.close();
+    }
+  });
+}
