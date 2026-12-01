@@ -153,3 +153,63 @@ test("Namenssortierung folgt der deutschen Sortierung (Umlaute, Groß-/Kleinschr
   const sorted = Array.from(pois.sort((a, b) => api.comparePoiOrder(a, b, "name")), (poi) => poi.name);
   assert.deepEqual(sorted, ["arkona Café", "Bäckerei Dreißig", "Burger Buddys", "Café 9", "Café 10", "\"Trattoria Bella Vita\"", "Zur Linde"]);
 });
+
+function pagedFetch(apiRef, pages, calls) {
+  return async () => {
+    const next = pages[calls.count] || [0, 0];
+    calls.count += 1;
+    if (next === "429") return new Response("", { status: 429, headers: { "Retry-After": "60" } });
+    return new Response(JSON.stringify({ results: { bindings: apiRef.api.makeGastroPage(next[0], next[1]) } }), { status: 200 });
+  };
+}
+
+test("das Suchgebiet wird automatisch bis zum Quellenende geladen", async () => {
+  const ref = {};
+  const calls = { count: 0 };
+  ref.api = loadAppWithFixtures({ fetch: pagedFetch(ref, [[0, 200], [200, 30]], calls) });
+  const state = newState(ref.api);
+  let notifications = 0;
+  await ref.api.loadGastroRegionPages(state, () => { notifications += 1; });
+  assert.equal(calls.count, 3);
+  assert.equal(state.byId.size, 230);
+  assert.equal(state.page.done, true);
+  assert.equal(notifications, 3);
+  assert.equal(ref.api.deriveGastroView(state).partial, false);
+});
+
+test("automatisches Laden endet nach fünf Seiten; der Rest bleibt nachladbar", async () => {
+  const ref = {};
+  const calls = { count: 0 };
+  const pages = Array.from({ length: 8 }, (_unused, index) => [index * 200, 200]);
+  ref.api = loadAppWithFixtures({ fetch: pagedFetch(ref, pages, calls) });
+  const state = newState(ref.api);
+  await ref.api.loadGastroRegionPages(state, () => {});
+  assert.equal(calls.count, 5);
+  assert.equal(state.byId.size, 1000);
+  assert.equal(state.page.done, false);
+  assert.equal(ref.api.deriveGastroView(state).partial, true);
+  await ref.api.loadNextGastroPage(state, () => {});
+  assert.equal(state.byId.size, 1200);
+});
+
+test("automatisches Laden hält bei einem Quellenfehler an und behält den Bestand", async () => {
+  const ref = {};
+  const calls = { count: 0 };
+  ref.api = loadAppWithFixtures({ fetch: pagedFetch(ref, [[0, 200], "429", [200, 10]], calls) });
+  const state = newState(ref.api);
+  await ref.api.loadGastroRegionPages(state, () => {});
+  assert.equal(calls.count, 2);
+  assert.equal(state.byId.size, 200);
+  assert.equal(state.page.error.code, "RATE_LIMIT");
+  assert.equal(state.page.done, false);
+});
+
+test("automatisches Laden endet, wenn die Ansicht verlassen oder neu aufgebaut wurde", async () => {
+  const ref = {};
+  const calls = { count: 0 };
+  const pages = Array.from({ length: 8 }, (_unused, index) => [index * 200, 200]);
+  ref.api = loadAppWithFixtures({ fetch: pagedFetch(ref, pages, calls) });
+  const state = newState(ref.api);
+  await ref.api.loadGastroRegionPages(state, () => { state.runtime.generation += 1; });
+  assert.equal(calls.count, 1);
+});

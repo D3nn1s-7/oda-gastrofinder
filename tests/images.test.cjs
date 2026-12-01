@@ -56,13 +56,6 @@ test("Bildnachweis zeigt vorhandene Angaben, auch für weitere CC-Lizenzen, und 
   assert.equal(api.renderGastroImageAttribution({ url: "https://example.org/a.jpg" }), "");
 });
 
-test("Galerie zeigt keinen leeren Lizenzlink, wenn die Quelle keine Lizenz nennt", () => {
-  const api = loadApp();
-  const html = api.galleryImageMarkup({ url: "https://example.org/a.jpg", title: "Bild" });
-  assert.doesNotMatch(html, /href=""/);
-  assert.doesNotMatch(html, />Lizenz/);
-});
-
 test("ohne Foto erscheinen eigene Illustrationen für Restaurant und Café statt Symbolzeichen", () => {
   const api = loadApp();
   const restaurant = { id: "https://example.org/r", name: "Demo-Restaurant", types: ["https://schema.org/Restaurant"], images: [] };

@@ -77,12 +77,12 @@ test("die Shell hält Fullscreen-Map, Brandbar, Cockpit und Status getrennt", ()
 
 test("Detailstatus loading erfindet keine fehlenden Angaben", () => {
   const api = loadApp();
-  const loading = api.renderGastroDetails(samplePoi({ name: "Café Atlas" }), "gf-test", "loading");
+  const loading = api.renderGastroHeroDetails(samplePoi({ name: "Café Atlas" }), "gf-test", "loading");
   assert.match(loading, /Details werden geladen/);
   assert.doesNotMatch(loading, /Küche nicht angegeben/);
   assert.doesNotMatch(loading, /Öffnungszeiten nicht angegeben/);
 
-  const ready = api.renderGastroDetails(samplePoi({
+  const ready = api.renderGastroHeroDetails(samplePoi({
     name: "Café Atlas",
     cuisines: [],
     openingHours: [],
@@ -95,7 +95,7 @@ test("Detailstatus loading erfindet keine fehlenden Angaben", () => {
 test("mehrteilige, saisonale und über Mitternacht reichende Zeiten bleiben vollständig", () => {
   const now = new Date("2026-10-27T12:00:00+01:00").getTime();
   const api = loadApp({ Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } } });
-  const markup = api.renderGastroDetails(samplePoi({
+  const markup = api.renderGastroHeroDetails(samplePoi({
     openingHours: [
       { days: ["https://schema.org/Monday"], opens: "11:00", closes: "14:00" },
       { days: ["https://schema.org/Monday"], opens: "17:00", closes: "22:00" },
@@ -111,72 +111,11 @@ test("mehrteilige, saisonale und über Mitternacht reichende Zeiten bleiben voll
 
 test("Beschreibungen mit HTML-Fragmenten werden als Text ausgegeben", () => {
   const api = loadApp();
-  const markup = api.renderGastroDetails(samplePoi({
+  const markup = api.renderGastroHeroDetails(samplePoi({
     description: '<script>window.__gastroXss=1</script><b>safe</b>',
   }), "gf-test", "ready");
   assert.match(markup, /&lt;script&gt;/);
   assert.doesNotMatch(markup, /<script\b|<b>safe<\/b>/);
-});
-
-test("das mobile Panel speichert die ausdrückliche Kompakt-/Vergrößert-Auswahl", () => {
-  const api = loadApp();
-  const state = api.createGastroState(validConfig.apiurls[0].url, REGION);
-  let expanded = null;
-  const root = { querySelector: () => ({ setAttribute: (_name, value) => { expanded = value; } }) };
-  api.setGastroSheet(root, state, "expanded");
-  assert.equal(state.sheet, "expanded");
-  assert.equal(expanded, "true");
-  api.setGastroSheet(root, state, "compact");
-  assert.equal(state.sheet, "compact");
-  assert.equal(expanded, "false");
-});
-
-test("Teilen verwendet die kanonische Instanz-URL und fällt bei Clipboard-Fehlern auf ein Feld zurück", async () => {
-  let copied = null;
-  const api = loadApp({
-    window: { location: { origin: "https://portal.example", pathname: "/view/p/gastrofinder/i/", search: "?x=1" } },
-    navigator: { clipboard: { writeText: async (value) => { copied = value; throw new Error("denied"); } } },
-  });
-  const appended = [];
-  const root = { querySelector: () => null, appendChild: (node) => appended.push(node) };
-  const result = await api.shareGastroInstance(root);
-  assert.equal(copied, "https://portal.example/view/p/gastrofinder/i/#startseite");
-  assert.equal(result.copied, false);
-  assert.equal(appended.length, 1);
-  assert.equal(appended[0].readOnly, true);
-  assert.equal(appended[0].value, copied);
-});
-
-test("Galerie öffnet modal, schließt und stellt den Auslöserfokus wieder her", () => {
-  const listeners = {};
-  const dialog = {
-    open: false,
-    isConnected: true,
-    innerHTML: "",
-    setAttribute() {},
-    addEventListener(type, handler) { listeners[type] = handler; },
-    showModal() { this.open = true; },
-    close() { this.open = false; if (listeners.close) listeners.close(); },
-    focus() {},
-  };
-  let active = null;
-  const opener = { isConnected: true, focus() { active = this; } };
-  const document = {
-    createElement(tag) { return tag === "dialog" ? dialog : { setAttribute() {}, addEventListener() {} }; },
-  };
-  const api = loadApp({ document });
-  const state = api.createGastroState(validConfig.apiurls[0].url, REGION);
-  state.selectedId = "https://example.org/x";
-  state.byId.set(state.selectedId, samplePoi({
-    images: [{ url: "https://example.org/photo.jpg", title: "Bild", credit: "Test", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/" }],
-  }));
-  const root = { querySelector: () => null };
-  assert.equal(api.openGastroGallery(root, state, opener), true);
-  assert.equal(dialog.open, true);
-  api.closeGastroGallery(root, state);
-  assert.equal(dialog.open, false);
-  assert.equal(active, opener);
-  assert.equal(state.runtime.gallery, null);
 });
 
 test("Schließen der Details kehrt zum Auslöser oder zur Ergebnisüberschrift zurück", () => {

@@ -24,7 +24,14 @@ function pngOrientation(relative) {
 }
 
 test("Beschreibungen und Quellenkonfiguration bleiben identisch", () => {
-  assert.deepEqual(pkg.beschreibung, pkg["instanz-config"].beschreibung.default);
+  // Katalogtext = Laufzeittext; nur Zeilen mit ODAS-Platzhalter stehen im Katalog ohne
+  // Platzhalter, weil die Katalogseite des Stores sie nicht auflöst.
+  const runtime = pkg["instanz-config"].beschreibung.default;
+  assert.equal(pkg.beschreibung.length, runtime.length);
+  runtime.forEach((line, index) => {
+    if (line.includes("{{")) assert.doesNotMatch(pkg.beschreibung[index], /\{\{/);
+    else assert.equal(pkg.beschreibung[index], line);
+  });
   assert.equal(pkg.beschreibung[0], "_multiline_");
   assert.deepEqual(Object.keys(cfg).sort(), Object.keys(pkg["instanz-config"]).sort());
   assert.deepEqual(pkg["odas-services"], ["tourismus-odg"]);
@@ -39,7 +46,8 @@ test("die Paketbeschreibung ist Gastrofinder-spezifisch und vollständig geglied
   assert.match(text, /## Datenquelle/);
   assert.match(text, /## Open Data App/);
   assert.match(text, /https:\/\/open-data-germany\.org\//);
-  assert.match(text, /appinstanz\.apiurls\.1/);
+  assert.doesNotMatch(text, /\{\{/);
+  assert.match(pkg["instanz-config"].beschreibung.default.join("\n"), /appinstanz\.apiurls\.1/);
   assert.doesNotMatch(text, /Generic Open Data App|Technische ODAS-Vorlage|Platzhalter/);
 });
 

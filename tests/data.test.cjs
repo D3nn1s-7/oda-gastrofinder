@@ -183,8 +183,14 @@ test("Übersichts- und Detailabfrage trennen IDs, Geometrie und ausführliche Fe
   assert.match(overview, /LIMIT 200/);
   assert.equal((overview.match(/LIMIT 200/g) || []).length, 1);
   assert.match(inner, /schema:Restaurant schema:CafeOrCoffeeShop/);
-  assert.match(inner, /geo_shape/);
-  assert.match(inner, /13\.405/);
+  // Umkreis über Koordinatenfilter: Die DZT-Umkreissuche (dzt-geo-shapes) liefert bei
+  // gleicher Abfrage schwankende Teilmengen (gemessen 2026-12-01).
+  assert.doesNotMatch(overview, /geo_shape|dzt-geo-shapes|connectors\/elasticsearch/);
+  assert.match(inner, /\?id a \?targetType ; schema:geo \?geoNode/);
+  assert.match(inner, /xsd:double\(\?geoLat\) >= 52\.28\d* && xsd:double\(\?geoLat\) <= 52\.75\d*/);
+  assert.match(inner, /xsd:double\(\?geoLng\) >= 13\.02\d* && xsd:double\(\?geoLng\) <= 13\.78\d*/);
+  assert.match(inner, /\* 0\.608\d*\)/);
+  assert.match(overview, /PREFIX xsd: <http:\/\/www\.w3\.org\/2001\/XMLSchema#>/);
   assert.match(inner, /https:\/\/example\.org\/after\?x=1/);
   assert.doesNotMatch(inner, /schema:name|schema:description/);
   assert.doesNotMatch(overview, /schema:description/);
@@ -212,5 +218,20 @@ test("Quell-IDs werden nach Unicode-Codepoints und sicherer IRI-Syntax validiert
     "https://example.org/x`y",
   ]) {
     assert.throws(() => api.sparqlIri(value), /IRI/);
+  }
+});
+
+test("der Koordinatenfilter der Übersicht umschließt den ganzen Suchkreis", () => {
+  const api = loadApp();
+  for (const region of [REGION, { lat: 48.7758, lng: 9.1829, radiusKm: 100 }, { lat: 54.8, lng: 9.4, radiusKm: 5 }]) {
+    const box = api.gastroRegionBox(region);
+    // Punkte genau auf dem Kreisrand in alle vier Himmelsrichtungen liegen im Rechteck.
+    const dLat = region.radiusKm / 111.195;
+    const dLng = dLat / Math.cos((region.lat * Math.PI) / 180);
+    assert.ok(box.minLat <= region.lat - dLat && box.maxLat >= region.lat + dLat);
+    assert.ok(box.minLng <= region.lng - dLng && box.maxLng >= region.lng + dLng);
+    // Das Rechteck bleibt eng: höchstens 5 % Zuschlag je Seite.
+    assert.ok(box.maxLat - region.lat <= dLat * 1.05);
+    assert.ok(box.maxLng - region.lng <= dLng * 1.05);
   }
 });

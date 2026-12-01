@@ -24,7 +24,7 @@ Bürgerinnen, Bürger und Gäste können ohne besondere Datenkenntnisse nach Nam
 
 Die Abfrage verwendet ausschließlich die exakten Typen `https://schema.org/Restaurant` und `https://schema.org/CafeOrCoffeeShop`. Der Bestand wird nicht anhand von Namensstichwörtern ermittelt.
 
-Die Übersicht lädt höchstens **200 eindeutige Quell-IDs je Seite**. Weitere Seiten werden ausdrücklich nachgeladen. Filter und Zähler beschreiben den geladenen Bestand, nicht sämtliche Gastronomiebetriebe der Region. `assets/schema.json` dokumentiert das normalisierte Darstellungsmodell; die JSON-LD-Ansicht enthält die verwendeten RDF-Tripel und verknüpften Knoten.
+Die App wählt die Betriebe über ihre **Koordinaten im Suchgebiet** aus (Rechteck in der Abfrage, genauer Kreis in der App) und lädt sie automatisch in Seiten zu je 200 eindeutigen Quell-IDs, bis das Suchgebiet vollständig geladen ist. Nach fünf Seiten (1.000 Betrieben) endet das automatische Laden; weitere Seiten lassen sich über „Weitere Daten laden“ holen, und bis dahin beschreiben Filter, Zähler und Sortierung den geladenen Bestand. Die DZT-Umkreissuche (`dzt-geo-shapes`) wird nicht verwendet: Sie lieferte bei gleicher Abfrage schwankende Teilmengen (gemessen 01.12.2026, Berlin 25 km: 136, 5, 35 und 106 statt 136 Betriebe). Zeilen mit derselben Kennung (`@id`) werden zu einem Eintrag zusammengeführt. Die Angaben stammen von den Datenlieferanten und sind keine vollständige Liste aller Gastronomiebetriebe der Region. `assets/schema.json` dokumentiert das normalisierte Darstellungsmodell; die JSON-LD-Ansicht enthält die verwendeten RDF-Tripel und verknüpften Knoten.
 
 Die App zeigt alle im DZT Knowledge Graph hinterlegten Bilder eines Betriebs (`schema:image`) mit den dort vorhandenen Urheber-, Lizenz- und Quellenangaben. Bildrechte prüft die App nicht: Nicht jedes Bild hat in der Quelle eine Lizenz- oder Urheberangabe; die Verantwortung für die Nutzung liegt beim Portalbetreiber. Die Datensatzlizenz wird getrennt angezeigt und nicht als Bildlizenz übernommen. Betriebe ohne Bild in der Quelle erhalten eine eigene Illustration für Restaurant bzw. Café. Unterschiedliche Quellen können unterschiedliche Lizenzen und Einschränkungen haben.
 
@@ -126,7 +126,7 @@ Es gibt kein Tracking und keine GPS-Abfrage. Die Ortsauflösung erfolgt offline 
 
 ## Screenshots
 
-Die sechs Store-Bilder zeigen den Dokumentationsstand der App-Version **1.2.18**, aufgenommen am **2026-10-27** mit **gekennzeichneten synthetischen Testdaten** (keine realen DZT-Livedaten); sie sind kein Nachweis einer Live-Abnahme. Desktop und Mobile zeigen dieselben drei Motive; der separate 28-Pixel-Hinweisrand ist nicht Teil der App-Oberfläche.
+Die sechs Store-Bilder zeigen den Dokumentationsstand der App-Version **1.3.0**, aufgenommen am **2026-12-01** mit **gekennzeichneten synthetischen Testdaten** (keine realen DZT-Livedaten); sie sind kein Nachweis einer Live-Abnahme. Desktop und Mobile zeigen dieselben drei Motive; der separate 28-Pixel-Hinweisrand ist nicht Teil der App-Oberfläche.
 
 | Ansicht | Übersicht | Katalog | Detail |
 |---|---|---|---|
@@ -141,7 +141,7 @@ Historischer [Prüfnachweis zum Runtime-Stand 1.2.3](tests/evidence/release-read
 
 ## Lieferung und Projektstruktur
 
-- App-Version: **1.2.18** (Bildnachweise der Ergebnisliste unter dem Kartentext; zuvor 1.2.17 deutsche Namenssortierung; zuvor 1.2.16 alle Bilder der Quelle ohne Rechtefilter, eigene Illustrationen ohne Foto; zuvor 1.2.15 mobile Listenschaltflächen nicht mehr verdeckt, lesbare Öffnungszeiten; zuvor 1.2.14 Fehlerhinweise nach Fehlerklasse mit sichtbarem 429-Wartehinweis und bytegleicher `index.html` zur Vorlage; zuvor 1.2.13 Datenvertrag entfernt, 1.2.12 Datenschutztexte, 1.2.11 Datenvertrag flach, 1.2.10 präzisere Fehlertipps, 1.2.9 Standardfehleranzeige, 1.2.7 native Menüanimation und grüne Bedienzustände); ODAS-Paketformat **2**, Config-API **1**, Dienst `tourismus-odg`.
+- App-Version: **1.3.0** (Suchgebiet über Koordinatenfilter statt DZT-Umkreissuche, automatisches vollständiges Laden, Katalog ohne falschen Beschreibungshinweis; zuvor 1.2.18 Bildnachweise der Ergebnisliste unter dem Kartentext; zuvor 1.2.17 deutsche Namenssortierung; zuvor 1.2.16 alle Bilder der Quelle ohne Rechtefilter, eigene Illustrationen ohne Foto; zuvor 1.2.15 mobile Listenschaltflächen nicht mehr verdeckt, lesbare Öffnungszeiten; zuvor 1.2.14 Fehlerhinweise nach Fehlerklasse mit sichtbarem 429-Wartehinweis und bytegleicher `index.html` zur Vorlage; zuvor 1.2.13 Datenvertrag entfernt, 1.2.12 Datenschutztexte, 1.2.11 Datenvertrag flach, 1.2.10 präzisere Fehlertipps, 1.2.9 Standardfehleranzeige, 1.2.7 native Menüanimation und grüne Bedienzustände); ODAS-Paketformat **2**, Config-API **1**, Dienst `tourismus-odg`.
 - `make zip` erzeugt jedes Mal ein **neues** `oda-gastrofinder.zip`, damit entfernte Dateien nicht im Archiv überleben.
 - Lieferumfang: `app/`, `assets/`, `app-package.json`, `CHANGELOG.md`, `LICENSE`.
 - `tests/`, `tools/`, `odas-config/` und Entwicklungsnachweise sind nicht Teil des ZIPs.

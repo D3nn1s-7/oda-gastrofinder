@@ -436,153 +436,12 @@ function dztError(code, message, status, retryAt) {
   return error;
 }
 
-function buildGastroSparqlQuery(lat, lng, radiusKm) {
-  let geoFilter = "";
-  const numLat = parseFloat(lat);
-  const numLng = parseFloat(lng);
-  const radius = parseFloat(radiusKm) || 25;
-
-  if (!isNaN(numLat) && !isNaN(numLng) && numLat !== 0 && numLng !== 0) {
-    const geoShapeJson = JSON.stringify({
-      query: {
-        geo_shape: {
-          geometry: {
-            shape: {
-              type: "circle",
-              radius: `${radius}km`,
-              coordinates: [numLng, numLat],
-            },
-            relation: "intersects",
-          },
-        },
-      },
-    });
-    geoFilter = `
-  ?search a inst:dzt-geo-shapes ;
-    con:query ${JSON.stringify(geoShapeJson)} ;
-    con:entities ?s .`;
-  }
-
-  return `PREFIX inst: <http://www.ontotext.com/connectors/elasticsearch/instance#>
-PREFIX con: <http://www.ontotext.com/connectors/elasticsearch#>
-PREFIX schema: <https://schema.org/>
-
-SELECT ?s 
-  (SAMPLE(?nameDe) AS ?name)
-  (SAMPLE(?descDe) AS ?desc)
-  (SAMPLE(?latVal) AS ?lat)
-  (SAMPLE(?lngVal) AS ?lng)
-  (SAMPLE(?streetVal) AS ?street)
-  (SAMPLE(?postalVal) AS ?postal)
-  (SAMPLE(?cityVal) AS ?city)
-  (SAMPLE(?phoneVal) AS ?phone)
-  (SAMPLE(?webVal) AS ?web)
-  (SAMPLE(?imgUrl) AS ?img)
-  (GROUP_CONCAT(DISTINCT ?imgUrl; separator="|") AS ?imgs)
-  (GROUP_CONCAT(DISTINCT ?type; separator=",") AS ?types)
-  (GROUP_CONCAT(DISTINCT ?cuisineVal; separator=", ") AS ?cuisines)
-WHERE {${geoFilter}
-  VALUES ?targetType {
-    schema:Restaurant
-    schema:CafeOrCoffeeShop
-  }
-  ?s a ?targetType .
-  OPTIONAL { ?s a ?type }
-  ?s schema:name ?nameDe .
-  FILTER(lang(?nameDe) = "de" || lang(?nameDe) = "")
-  OPTIONAL {
-    ?s schema:description ?descDe .
-    FILTER(isLiteral(?descDe) && (lang(?descDe) = "de" || lang(?descDe) = ""))
-  }
-  OPTIONAL {
-    ?s schema:geo ?geo .
-    ?geo schema:latitude ?latVal .
-    ?geo schema:longitude ?lngVal .
-  }
-  OPTIONAL {
-    ?s schema:address ?addr .
-    OPTIONAL { ?addr schema:streetAddress ?streetVal }
-    OPTIONAL { ?addr schema:postalCode ?postalVal }
-    OPTIONAL { ?addr schema:addressLocality ?cityVal }
-  }
-  OPTIONAL { ?s schema:telephone ?phoneVal }
-  OPTIONAL { ?s schema:url ?webVal }
-  OPTIONAL { ?s schema:servesCuisine ?cuisineVal }
-  OPTIONAL {
-    {
-      ?s schema:image ?imgObj .
-      ?imgObj schema:contentUrl ?imgUrl .
-    } UNION {
-      ?s schema:image ?imgDirect .
-      FILTER(isIRI(?imgDirect))
-      BIND(STR(?imgDirect) AS ?imgUrl)
-    } UNION {
-      ?s schema:photo ?photoObj .
-      ?photoObj schema:contentUrl ?imgUrl .
-    } UNION {
-      ?s schema:thumbnailUrl ?thumbUrl .
-      BIND(STR(?thumbUrl) AS ?imgUrl)
-    }
-  }
-}
-GROUP BY ?s
-LIMIT 300`;
-}
-
-function convertGastroBindingToPoi(b, refLat, refLng) {
-  const types = b.types && b.types.value ? b.types.value.split(",") : ["https://schema.org/Restaurant"];
-  const isRestaurant = types.some((t) => t.includes("Restaurant"));
-  const isCafe = types.some((t) => t.includes("Cafe") || t.includes("CoffeeShop"));
-
-  let images = [];
-  if (b.imgs && b.imgs.value) {
-    const urls = b.imgs.value.split("|").map((u) => u.trim()).filter(Boolean);
-    images = urls.map((u) => ({ "@type": "ImageObject", "schema:contentUrl": u }));
-  } else if (b.img && b.img.value) {
-    images = [{ "@type": "ImageObject", "schema:contentUrl": b.img.value }];
-  }
-
-  const lat = b.lat && b.lat.value ? parseFloat(b.lat.value) : null;
-  const lng = b.lng && b.lng.value ? parseFloat(b.lng.value) : null;
-
-  let distKm = null;
-  if (lat !== null && lng !== null && typeof refLat === "number" && typeof refLng === "number") {
-    const calc = distanceKm({ lat: refLat, lng: refLng }, { lat, lng });
-    if (!isNaN(calc)) distKm = Math.round(calc * 10) / 10;
-  }
-
-  const name = b.name && b.name.value ? b.name.value : "Gastrobetrieb";
-  const desc = b.desc && b.desc.value ? b.desc.value : "";
-
-  return {
-    id: b.s ? b.s.value : "",
-    name,
-    description: desc,
-    lat,
-    lng,
-    distanceKm: distKm,
-    street: b.street ? b.street.value : "",
-    postalCode: b.postal ? b.postal.value : "",
-    city: b.city ? b.city.value : "",
-    phone: b.phone ? b.phone.value : "",
-    website: b.web ? b.web.value : "",
-    cuisines: b.cuisines ? b.cuisines.value : "",
-    types,
-    isRestaurant,
-    isCafe,
-    imageUrl: images.length > 0 ? images[0]["schema:contentUrl"] : "",
-    images,
-    raw: b,
-  };
-}
-
 function buildSparqlPrefixes() {
   return [
     "PREFIX schema: <https://schema.org/>",
     "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>",
     "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>",
-    "PREFIX inst: <http://www.ontotext.com/connectors/elasticsearch/instance#>",
-    "PREFIX con: <http://www.ontotext.com/connectors/elasticsearch#>",
+    "PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>",
   ].join("\n");
 }
 
@@ -682,28 +541,32 @@ function buildGastroQuery(region, idPage, detail) {
   return `${buildSparqlPrefixes()}\nSELECT DISTINCT ?id ?subject ?predicate ?object WHERE {\n  { ${idPage} }\n  ${rootPart}\n}\nORDER BY STR(?id) STR(?subject) STR(?predicate) STR(?object)`;
 }
 
+// Rechteck um den Suchkreis mit 3 % Zuschlag. Die Abfrage filtert damit direkt auf den
+// Koordinaten; die DZT-Umkreissuche (dzt-geo-shapes) lieferte bei gleicher Abfrage
+// schwankende Teilmengen (gemessen 2026-12-01). Den genauen Kreis prüft isInGastroRegion().
+function gastroRegionBox(region) {
+  const lat = Number(region.lat);
+  const lng = Number(region.lng);
+  const dLat = (Number(region.radiusKm) / 111.195) * 1.03;
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  const dLng = dLat / cosLat;
+  return { minLat: lat - dLat, maxLat: lat + dLat, minLng: lng - dLng, maxLng: lng + dLng, dLat, cosLat };
+}
+
 function buildOverviewQuery(region, cursor = "") {
   validateGastroQueryRegion(region);
   const safeCursor = String(cursor || "").trim();
   if (safeCursor) sparqlIri(safeCursor);
-  const shape = JSON.stringify({
-    query: {
-      geo_shape: {
-        geometry: {
-          shape: {
-            type: "circle",
-            radius: `${Number(region.radiusKm)}km`,
-            coordinates: [Number(region.lng), Number(region.lat)],
-          },
-          relation: "intersects",
-        },
-      },
-    },
-  });
+  const box = gastroRegionBox(region);
+  const lat = `(xsd:double(?geoLat) - ${Number(region.lat)})`;
+  const lng = `((xsd:double(?geoLng) - ${Number(region.lng)}) * ${box.cosLat})`;
   const idPage = `SELECT DISTINCT ?id WHERE {
-    ?search a inst:dzt-geo-shapes ; con:query ${JSON.stringify(shape)} ; con:entities ?id .
     VALUES ?targetType { schema:Restaurant schema:CafeOrCoffeeShop }
-    ?id a ?targetType .
+    ?id a ?targetType ; schema:geo ?geoNode .
+    ?geoNode schema:latitude ?geoLat ; schema:longitude ?geoLng .
+    FILTER(xsd:double(?geoLat) >= ${box.minLat} && xsd:double(?geoLat) <= ${box.maxLat})
+    FILTER(xsd:double(?geoLng) >= ${box.minLng} && xsd:double(?geoLng) <= ${box.maxLng})
+    FILTER(${lat} * ${lat} + ${lng} * ${lng} <= ${box.dLat * box.dLat})
     ${safeCursor ? `FILTER(STR(?id) > ${JSON.stringify(safeCursor)})` : ""}
   } ORDER BY STR(?id) LIMIT 200`;
   return buildGastroQuery(region, idPage, false);
@@ -1075,7 +938,6 @@ function createGastroState(sourceUrl, region) {
     sort: "distance",
     selectedId: null,
     view: "map",
-    sheet: "compact",
     visible: { list: 24, catalog: 24 },
     positions: { list: 0, catalog: 0, map: null },
     detail: { seq: 0, busy: false, error: null, retryAt: 0 },
@@ -1292,6 +1154,18 @@ async function loadNextGastroPage(state, notify = () => {}) {
       state.page.busy = false;
       state.runtime.pageAbort = null;
     }
+  }
+}
+
+// Lädt das Suchgebiet automatisch, höchstens fünf Seiten je Aufruf (je 200 Betriebe).
+// Größere Bestände bleiben über „Weitere Daten laden“ erreichbar. Endet bei einem
+// Quellenfehler oder wenn die Ansicht verlassen bzw. neu aufgebaut wurde.
+async function loadGastroRegionPages(state, notify = () => {}, afterFirstPage = () => {}) {
+  const generation = state.runtime.generation;
+  for (let pageNumber = 0; pageNumber < 5; pageNumber += 1) {
+    if (!runtimeIsCurrent(state, generation) || state.page.done || state.page.error) return;
+    await loadNextGastroPage(state, notify);
+    if (pageNumber === 0) afterFirstPage();
   }
 }
 
@@ -1948,10 +1822,6 @@ function hideGastroLoadingOverlay(root, uid) {
   }, 400);
 }
 
-function renderGastroDetails(poi, uid = "gf-detail", status = "ready") {
-  return renderGastroHeroDetails(poi, uid, status);
-}
-
 function renderGastroShell(root, state) {
   if (!root || !state || !state.runtime) return;
   const uid = state.runtime.uid || createGastroUid();
@@ -2205,48 +2075,6 @@ function updateGastroView(root, state) {
   if (state.byId.size > 0 || state.page.done || state.page.error) {
     hideGastroLoadingOverlay(root, state.runtime.uid);
   }
-}
-
-function galleryImageMarkup(image) {
-  const sourceUrl = safeHttpUrl(image.sourceUrl);
-  return `<figure class="gf-gallery-figure"><img src="${escapeHtml(safeHttpUrl(image.url))}" alt="${escapeHtml(image.title || "Gastrofinder-Bild")}"><figcaption><strong>${escapeHtml(image.title || "Bild")}</strong><span>${escapeHtml(image.credit || "Urheber nicht angegeben")}</span>${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Quelle ${gastroIcon("external")}</a>` : ""}${safeHttpUrl(image.licenseUrl) ? `<a href="${escapeHtml(safeHttpUrl(image.licenseUrl))}" target="_blank" rel="noopener noreferrer">Lizenz ${gastroIcon("external")}</a>` : ""}</figcaption></figure>`;
-}
-
-function openGastroGallery(root, state, opener = null) {
-  if (typeof document === "undefined" || !state || !state.selectedId) return false;
-  const poi = state.details.get(state.selectedId) || state.byId.get(state.selectedId);
-  const images = (poi && poi.images || []).filter(gastroImageIsUsable);
-  if (!images.length) return false;
-  if (state.runtime.gallery) closeGastroGallery(root, state);
-  const dialog = document.createElement("dialog");
-  dialog.className = "gf-gallery-dialog";
-  dialog.setAttribute("aria-label", "Bilder des ausgewählten Betriebs");
-  const gallery = { dialog, opener: opener || document.activeElement, images, index: 0 };
-  const renderAt = (index) => {
-    gallery.index = (index + images.length) % images.length;
-    const image = images[gallery.index];
-    dialog.innerHTML = `<div class="gf-gallery-dialog-inner"><div class="gf-gallery-toolbar"><strong>Bild ${gallery.index + 1} von ${images.length}</strong><button type="button" class="gf-icon-button" data-gallery-close aria-label="Galerie schließen">${gastroIcon("close")}</button></div>${galleryImageMarkup(image)}<div class="gf-gallery-controls"><button type="button" class="gf-button gf-button-secondary" data-gallery-prev>${gastroIcon("arrow")} Vorheriges Bild</button><button type="button" class="gf-button gf-button-secondary" data-gallery-next>Nächstes Bild ${gastroIcon("arrow")}</button></div></div>`;
-  };
-  const close = () => closeGastroGallery(root, state);
-  gallery.close = close;
-  state.runtime.gallery = gallery;
-  dialog.addEventListener("close", () => {
-    if (state.runtime.gallery === gallery) closeGastroGallery(root, state, true);
-  });
-  dialog.addEventListener("click", (event) => {
-    const target = event.target && typeof event.target.closest === "function" ? event.target.closest("button") : null;
-    if (!target) return;
-    if (target.hasAttribute("data-gallery-close")) closeGastroGallery(root, state);
-    if (target.hasAttribute("data-gallery-prev")) renderAt(gallery.index - 1);
-    if (target.hasAttribute("data-gallery-next")) renderAt(gallery.index + 1);
-  });
-  renderAt(0);
-  if (typeof document !== "undefined" && document.body && typeof document.body.appendChild === "function") {
-    document.body.appendChild(dialog);
-  }
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  else dialog.setAttribute("open", "");
-  return true;
 }
 
 function closeGastroGallery(root, state, fromDialogEvent = false) {
@@ -2783,7 +2611,9 @@ function renderGastroCatalogCard(poi, uid = "gf-catalog", selected = false) {
   if (typeof desc !== "string" || desc.startsWith("http://") || desc.startsWith("https://") || desc.includes("onlim.com/entity")) {
     desc = "";
   }
-  const descExcerpt = desc ? desc.slice(0, 140) + (desc.length > 140 ? " …" : "") : "Keine ausführliche Beschreibung verfügbar.";
+  // Die Übersicht lädt keine Beschreibungen; ohne Text entfällt der Absatz, statt
+  // vor dem Detailabruf „keine Beschreibung“ zu behaupten.
+  const descExcerpt = desc ? desc.slice(0, 140) + (desc.length > 140 ? " …" : "") : "";
 
   const typeLabels = gastroTypeLabels(item);
   const cuisine = Array.isArray(item.cuisines) ? item.cuisines.join(", ") : (item.cuisines || "");
@@ -2801,7 +2631,7 @@ function renderGastroCatalogCard(poi, uid = "gf-catalog", selected = false) {
     <div class="gf-catalog-body">
       <h3 class="gf-catalog-card-title">${escapeHtml(name)}</h3>
       <div class="gf-catalog-meta text-muted small mb-2">${escapeHtml(place)}</div>
-      <p class="gf-catalog-card-desc">${escapeHtml(descExcerpt)}</p>
+      ${descExcerpt ? `<p class="gf-catalog-card-desc">${escapeHtml(descExcerpt)}</p>` : ""}
       <div class="gf-badges mb-3">
         ${typeLabels.map((label) => `<span class="gf-badge${label === "Café" ? " gf-badge-cafe" : ""}">${escapeHtml(label)}</span>`).join("")}
         ${cuisine ? `<span class="gf-badge gf-badge-cuisine">${escapeHtml(cuisine)}</span>` : ""}
@@ -2883,19 +2713,6 @@ function setGastroView(root, state, view) {
   if (view === "catalog") return openGastroCatalog(root, state);
   if (view === "map") return closeGastroCatalog(root, state);
   return false;
-}
-
-function setGastroSheet(root, state, size) {
-  if (size !== "compact" && size !== "expanded") return;
-  state.sheet = size;
-  if (root && root.querySelector) {
-    const toggle = root.querySelector("[data-gf-sheet-toggle]");
-    if (toggle) {
-      toggle.setAttribute("aria-expanded", size === "expanded" ? "true" : "false");
-      toggle.textContent = size === "expanded" ? "Ergebnisbereich verkleinern" : "Ergebnisbereich vergrößern";
-    }
-    if (root.classList && root.classList.toggle) root.classList.toggle("gf-sheet-expanded", size === "expanded");
-  }
 }
 
 function addGastroListener(target, type, handler, state) {
@@ -3346,47 +3163,6 @@ function showGastroArea(state) {
   if (bounds && typeof state.runtime.map.fitBounds === "function") state.runtime.map.fitBounds(bounds, { padding: [24, 24] });
 }
 
-async function shareGastroInstance(root) {
-  if (typeof window === "undefined" || !window.location) return { copied: false, url: "" };
-  const base = new URL(`${getOdasAppBasePath()}/`, window.location.origin);
-  base.search = "";
-  base.hash = "startseite";
-  const url = base.href;
-  let copied = false;
-  let shared = false;
-  let cancelled = false;
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      await navigator.share({ title: "Gastrofinder", url });
-      shared = true;
-    } else if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      await navigator.clipboard.writeText(url);
-      copied = true;
-      if (root && root.querySelector) {
-        const status = root.querySelector('[data-gf="status"]');
-        if (status) status.textContent = "App-Instanz-URL kopiert.";
-      }
-    }
-  } catch (error) {
-    if (error && error.name === "AbortError") cancelled = true;
-  }
-  if (!copied && !shared && !cancelled && root && typeof root.appendChild === "function") {
-    let input;
-    if (typeof document !== "undefined" && document.createElement) {
-      input = document.createElement("input");
-      input.type = "text";
-      input.readOnly = true;
-      input.value = url;
-      input.setAttribute("aria-label", "App-Instanz-URL zum manuellen Kopieren");
-      input.dataset.gfShareFallback = "true";
-    } else {
-      input = { type: "text", readOnly: true, value: url };
-    }
-    root.appendChild(input);
-  }
-  return { copied, shared, cancelled, url };
-}
-
 async function loadGastroPlaces(url = "data/orte-de.json") {
   const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("Der mitgelieferte Ortsindex konnte nicht geladen werden.");
@@ -3473,12 +3249,11 @@ async function app(configdata = {}, enclosingHtmlDivElement) {
     }
     if (stillCurrent()) {
       updateGastroView(enclosingHtmlDivElement, state);
-      await loadNextGastroPage(state, () => {
+      await loadGastroRegionPages(state, () => {
         if (stillCurrent()) updateGastroView(enclosingHtmlDivElement, state);
+      }, () => {
+        if (stillCurrent()) hideGastroLoadingOverlay(enclosingHtmlDivElement, state.runtime.uid);
       });
-      if (stillCurrent()) {
-        hideGastroLoadingOverlay(enclosingHtmlDivElement, state.runtime.uid);
-      }
     }
   } catch (error) {
     if (!stillCurrent()) return;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 - 2026-12-01
+- FIX: Suchgebiet über Koordinatenfilter statt über die DZT-Umkreissuche (`dzt-geo-shapes`). Die Umkreissuche lieferte bei gleicher Abfrage schwankende Teilmengen (gemessen 01.12.2026, Berlin 25 km: 136, 5, 35 und 106 statt 136 Betriebe); die App meldete solche Teilmengen als „vollständig“. Der genaue Kreis wird weiterhin in der App geprüft.
+- CHG: Das Suchgebiet wird automatisch vollständig geladen (Seiten zu je 200 Betrieben, höchstens fünf Seiten automatisch; größere Bestände bleiben über „Weitere Daten laden“ erreichbar). Sortierung nach Entfernung und Filter gelten damit für das ganze Suchgebiet.
+- FIX: Katalogkarten zeigen ohne geladene Beschreibung nicht mehr „Keine ausführliche Beschreibung verfügbar.“; die Übersicht lädt keine Beschreibungen.
+- FIX: Der Katalogkopf legt Farben und Abstände selbst fest und übernimmt kein Portal-Branding für `header` mehr (Untertitel blieb sonst unlesbar).
+- DOC: Store-Katalogtext ohne ODAS-Platzhalter, verständliche Kurzbeschreibung, Methodik und README an den neuen Abruf angepasst; `THIRD-PARTY.md` nennt die geltende Bildregel (alle Bilder der Quelle, keine Rechteprüfung).
+- CHG: Nicht mehr aufgerufenen Code samt Tests und Stilregeln entfernt (alte `LIMIT 300`-Abfrage, frühere Galerie-, Teilen- und Panel-Funktionen).
+- TEST: Tests für Koordinatenfilter, automatisches Laden (Quellenende, Fünf-Seiten-Grenze, Quellenfehler, Seitenwechsel), Katalogkarte und Katalogkopf; Paketprüfung an die Katalogtext-Regel angepasst.
+- DOC: Storebilder neu aufgenommen.
+
 ## 1.2.18 - 2026-10-27
 - FIX: Ergebnisliste: Bildnachweise liegen nicht mehr über dem kleinen Vorschaubild, sondern unter dem Kartentext; Urheber, Lizenz und Quelle bleiben vollständig verlinkt (Desktop und Mobile).
 - TEST: Markup-Test und opt-in Browserregression `tests/list-card-credit.browser.cjs` (Google Chrome, 1440/390/320 px).

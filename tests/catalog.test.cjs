@@ -156,3 +156,22 @@ test("list card credits sit below the card text, not over the small thumbnail", 
   assert.ok(html.includes(image.licenseUrl) && html.includes(image.sourceUrl), "licence and source remain linked");
   assert.ok(!scope.renderGastroCard({ ...poi, images: [] }).includes("gf-card-photo-credit"), "no empty credit area without an image");
 });
+
+test("Katalogkarte behauptet ohne geladene Beschreibung nicht, dass keine vorhanden ist", () => {
+  const { loadApp } = require("./helpers.cjs");
+  const api = loadApp();
+  const poi = { id: "https://example.org/gastro/1", name: "Testlokal", types: ["https://schema.org/Restaurant"], cuisines: [], images: [], address: {} };
+  const without = api.renderGastroCatalogCard(poi, "gf-test");
+  assert.ok(!/Keine ausführliche Beschreibung/.test(without), "kein Negativhinweis vor dem Detailabruf");
+  assert.ok(!without.includes("gf-catalog-card-desc"), "kein leerer Beschreibungsabsatz");
+  const withText = api.renderGastroCatalogCard({ ...poi, description: "Gemütliches Lokal am Markt." }, "gf-test");
+  assert.match(withText, /<p class="gf-catalog-card-desc">Gemütliches Lokal am Markt\.<\/p>/);
+});
+
+test("Katalogkopf legt Farben und Abstände selbst fest (unabhängig von Vorlagen- und Portal-CSS für header)", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "../app/app.css"), "utf8");
+  const block = css.match(/\n\.gf-catalog-header \{([^}]*)\}/)[1];
+  for (const property of ["padding:", "color:", "background:", "border-bottom:"]) {
+    assert.ok(block.includes(property), `.gf-catalog-header setzt ${property}`);
+  }
+});
